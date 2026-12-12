@@ -71,6 +71,50 @@ test('one new arrow can bypass multiple steps in Markdown, while the gate tracks
   assert.doesNotMatch(result.stdout, /Internal draft|Private notes/);
 });
 
+const block = source => ['```mermaid', source, '```'].join('\n');
+const pair = [block(required), block(bypass)].join('\n');
+
+test('each revision can select a different Mermaid block', t => {
+  const unrelated = block('sequenceDiagram\nA->>B: Private text');
+  const left = [unrelated, block(required)].join('\n');
+  const right = [block(bypass), unrelated].join('\n');
+  const result = review(t, left, right, '--before-block', '2', '--after-block=1', flag);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /New bypass/);
+  assert.match(result.stdout, /Before · Mermaid block 2 → After · Mermaid block 1/);
+  assert.doesNotMatch(result.stdout, /Private text|sequenceDiagram/);
+  const oneSide = review(t, required, pair, '--after-block=2', flag);
+  assert.equal(oneSide.status, 1, oneSide.stderr);
+  assert.match(oneSide.stdout, /New bypass/);
+  assert.match(oneSide.stdout, /^After · Mermaid block 2$/m);
+});
+
+test('missing and out-of-range block selections fail on the correct side without a report', t => {
+  for (const [options, diagnostic] of [
+    [[], /Before: .*--before-block/],
+    [['--before-block=1'], /After: .*--after-block/],
+    [['--before-block=3'], /Before: .*1 to 2/],
+    [['--before-block=1', '--after-block=3'], /After: .*1 to 2/],
+  ]) {
+    const result = review(t, pair, pair, ...options);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, diagnostic);
+  }
+});
+
+test('block flags require one positive integer with no whitespace or extra characters', () => {
+  for (const value of ['', '0', '-1', '1.5', '1e2', '+1', ' 1', '1 ', ' ', '01', '2a', '9007199254740992']) {
+    const result = invoke('a', 'b', ...route, '--before-block=' + value);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /--before-block.*positive integer/);
+  }
+  const repeated = invoke('a', 'b', ...route, '--after-block=1', '--after-block=2');
+  assert.equal(repeated.status, 2);
+  assert.match(repeated.stderr, /--after-block.*positive integer/);
+});
+
 test('usage and read errors exit 2 without a misleading report', () => {
   assert.equal(invoke('--help').status, 0);
   for (const args of [

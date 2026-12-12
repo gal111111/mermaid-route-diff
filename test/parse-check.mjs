@@ -29,6 +29,9 @@ export async function checkParser() {
   check(JSON.stringify(await parseFlow(doc)) === JSON.stringify(first), 'Markdown graph');
   check(diagramText(doc) === graph.replaceAll('\r\n', '\n'), 'omit Markdown prose on export');
   await rejects(doc + '\n' + doc, /multiple Mermaid/);
+  const pair = doc + '\n~~~mermaid\ngraph TD; X --> Y\n~~~';
+  check(JSON.stringify(await parseFlow(pair, 2)) === JSON.stringify(second), 'choose the second diagram');
+  check(diagramText(pair, 2) === 'graph TD; X --> Y', 'selected source only');
   await rejects('````mermaid\n' + graph + '\n```', /fence opened/);
   const multi = await parseFlow('graph TB; A --> B & C; A --> B; C <--> D; D -.-> A; A ==> A');
   check(multi.edges.length === 7, 'parallel, self, dotted, thick and two-way arrows');

@@ -24,7 +24,7 @@ const flowOnly = {
 
 export async function bundle(entry) {
   return build({
-    entryPoints: [entry], format: 'iife', target: 'es2022', bundle: true, write: false, loader: {'.mmd': 'text'},
+    entryPoints: [entry], format: 'iife', target: 'es2022', bundle: true, write: false, loader: {'.mmd': 'text', '.md': 'text'},
     metafile: true, plugins: [flowOnly], minify: true, legalComments: 'inline',
     define: { 'process.env.NODE_ENV': '"production"' }
   });

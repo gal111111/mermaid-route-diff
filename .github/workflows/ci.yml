@@ -22,6 +22,11 @@ jobs:
           fi
           fc-list :lang=zh | grep . > /dev/null
       - run: node test/browser.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: markdown-previews
+          path: .tmp/browser/markdown-*.png
+          retention-days: 5
       - run: node test/guide-browser.mjs
       - uses: actions/upload-artifact@v4
         with:
@@ -62,3 +67,17 @@ jobs:
         env:
           RESULT: ${{ steps.restored.outputs.regression }}
         run: test "$RESULT" = false
+      - uses: ./
+        id: markdown
+        with:
+          before: examples/orders-before.md
+          before-block: '2'
+          after: examples/orders-after.md
+          after-block: '1'
+          from: order
+          via: review
+          to: ship
+      - name: Check the order route across reordered Markdown sections
+        env:
+          RESULT: ${{ steps.markdown.outputs.regression }}
+        run: test "$RESULT" = true

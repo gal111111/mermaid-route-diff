@@ -108,15 +108,20 @@ function routeSummary(graph, check, t) {
 }
 
 /** A standalone PR comment. Use only fixed strings outside of code spans. */
-export function report({ before, after, diff, selection, checks, lang = 'en' }) {
+export function report({ before, after, diff, selection, checks, blocks = [], lang = 'en' }) {
   const t = copy[lang] ?? copy.en;
   const [start, via, end] = selection;
   const [previous, next] = checks;
   const lost = lostRequirements(before, after, start, end);
   const rows = changes({ before, after, diff, lang });
+  // Identify the chosen pair without exporting filenames or section titles.
+  const pair = blocks.map((n, i) => Number.isInteger(n)
+    ? (i ? t.after : t.before) + (lang === 'zh' ? ' · 代码块 ' : ' · Mermaid block ') + n
+    : '').filter(Boolean).join(' → ');
   const lines = [
     '## ' + t.title, '',
     '**' + verdict(previous.status, next.status, t) + '**', '',
+    ...(pair ? [pair, ''] : []),
     `${t.start} ${code(start)} · ${t.via} ${code(via)} · ${t.end} ${code(end)}`, '',
     `- **${t.before}** ${routeSummary(before, previous, t)}`,
     `- **${t.after}** ${routeSummary(after, next, t)}`, '',

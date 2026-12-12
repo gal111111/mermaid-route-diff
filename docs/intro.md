@@ -38,7 +38,7 @@ After the fix, temporarily remove Review in your head. Neither branch can reach 
 
 ## Use this in a pull request
 
-Open the old and new versions of the same Markdown document. Each side accepts one top-level Mermaid block or one plain flowchart. Keep IDs stable, select the endpoints and a required step, then copy the [Markdown report](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/example-review.md).
+Open the old and new versions of the same Markdown document. If the file has several Mermaid diagrams, [choose a block in each revision](https://gal111111.github.io/mermaid-route-diff/#markdown-en) using the heading and line number. A plain flowchart works too. Keep IDs stable, select the endpoints and a required step, then copy the [Markdown report](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/example-review.md).
 
 For a recurring check, [use this GitHub Actions workflow](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/pull-requests.md). It reads the document at both PR commits. Start in report-only mode. When everyone agrees on the rule, enable failure for a regression of the selected step.
 

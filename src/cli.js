@@ -4,12 +4,24 @@ import { parseArgs } from 'node:util';
 import { checkRoute, compare } from './compare.js';
 import { report } from './report.js';
 
-const usage = `Usage: node src/cli.js BEFORE.mmd AFTER.mmd --from ID --via ID --to ID
-       [--fail-on-regression] [--lang en|zh]
+const usage = `Usage: node src/cli.js BEFORE AFTER --from ID --via ID --to ID
+       [--before-block N] [--after-block N] [--fail-on-regression] [--lang en|zh]
 
 Write a Markdown review to stdout. Supply three distinct, case-sensitive node IDs.
+For each Markdown file with multiple Mermaid blocks, select one by number
+in document order, starting at 1. Plain Mermaid files need no block number.
 With --fail-on-regression, exit 1 if a previously required step is no longer
 required, including when a route disappears. Input or syntax errors exit 2.`;
+
+function blockNumber(values, key) {
+  const entries = values[key];
+  if (!entries) return undefined;
+  const number = Number(entries[0]);
+  if (entries.length !== 1 || !/^[1-9][0-9]*$/.test(entries[0]) || !Number.isSafeInteger(number)) {
+    throw new Error('--' + key + ' expects one positive integer starting at 1.');
+  }
+  return number;
+}
 
 function options(args) {
   let parsed;
@@ -21,6 +33,8 @@ function options(args) {
         from: { type: 'string' },
         via: { type: 'string' },
         to: { type: 'string' },
+        'before-block': { type: 'string', multiple: true },
+        'after-block': { type: 'string', multiple: true },
         lang: { type: 'string', default: 'en' },
         'fail-on-regression': { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -38,6 +52,7 @@ function options(args) {
   }
   return {
     files: positionals,
+    blocks: [blockNumber(values, 'before-block'), blockNumber(values, 'after-block')],
     selection,
     lang: values.lang,
     failOnRegression: values['fail-on-regression'],
@@ -64,7 +79,7 @@ async function run(args) {
     console.log(usage);
     return 0;
   }
-  const { files, selection, lang, failOnRegression } = opts;
+  const { files, selection, blocks, lang, failOnRegression } = opts;
   const sides = ['Before', 'After'];
   const sources = await Promise.all(files.map((path, i) => readDiagram(path, sides[i])));
 
@@ -79,14 +94,17 @@ async function run(args) {
     const graphs = [];
     for (const [i, source] of sources.entries()) {
       try {
-        graphs.push(await parseFlow(source));
+        graphs.push(await parseFlow(source, blocks[i]));
       } catch (error) {
-        throw new Error(sides[i] + ': ' + error.message);
+        const message = /multiple Mermaid blocks/i.test(error.message)
+          ? 'Found multiple Mermaid blocks. Select one with --' + sides[i].toLowerCase() + '-block N.'
+          : error.message;
+        throw new Error(sides[i] + ': ' + message);
       }
     }
     const [before, after] = graphs;
     const checks = graphs.map(graph => checkRoute(graph, ...selection));
-    console.log(report({ before, after, diff: compare(before, after), selection, checks, lang }));
+    console.log(report({ before, after, diff: compare(before, after), selection, checks, blocks, lang }));
     const regression = checks[0].status === 'required' && checks[1].status !== 'required';
     return failOnRegression && regression ? 1 : 0;
   } finally {

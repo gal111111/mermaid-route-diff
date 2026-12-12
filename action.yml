@@ -11,6 +11,12 @@ inputs:
   after:
     description: Proposed flowchart path inside the workspace
     required: true
+  before-block:
+    description: Mermaid block number in the original Markdown file, starting at 1
+    required: false
+  after-block:
+    description: Mermaid block number in the proposed Markdown file, starting at 1
+    required: false
   from:
     description: Starting node ID
     required: true
@@ -57,6 +63,8 @@ runs:
         TOOL: ${{ steps.prepare.outputs.dir }}
         BEFORE: ${{ inputs.before }}
         AFTER: ${{ inputs.after }}
+        BEFORE_BLOCK: ${{ inputs.before-block }}
+        AFTER_BLOCK: ${{ inputs.after-block }}
         START: ${{ inputs.from }}
         REQUIRED: ${{ inputs.via }}
         DESTINATION: ${{ inputs.to }}
@@ -69,10 +77,13 @@ runs:
           resolved="$(realpath -e -- "$GITHUB_WORKSPACE/$file")" || exit 2
           case "$resolved" in "$GITHUB_WORKSPACE"/*) ;; *) echo 'Input is outside the workspace.' >&2; exit 2 ;; esac
         done
+        options=(--fail-on-regression)
+        if [[ -n "$BEFORE_BLOCK" ]]; then options+=("--before-block=$BEFORE_BLOCK"); fi
+        if [[ -n "$AFTER_BLOCK" ]]; then options+=("--after-block=$AFTER_BLOCK"); fi
         result=0
         node "$TOOL/src/cli.js" "$GITHUB_WORKSPACE/$BEFORE" "$GITHUB_WORKSPACE/$AFTER" \
           --from="$START" --via="$REQUIRED" --to="$DESTINATION" --lang="$LANG_CODE" \
-          --fail-on-regression > "$TOOL/review.md" || result=$?
+          "${options[@]}" > "$TOOL/review.md" || result=$?
         if [ "$result" -gt 1 ] || [ ! -s "$TOOL/review.md" ]; then exit 2; fi
         cat "$TOOL/review.md" >> "$GITHUB_STEP_SUMMARY"
         if [ "$result" -eq 1 ]; then

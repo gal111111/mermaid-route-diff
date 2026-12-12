@@ -1,5 +1,5 @@
 import { zipSync, strToU8 } from 'fflate';
-import { parseFlow, diagramText } from './parse.js';
+import { parseFlow, diagramText, listDiagrams } from './parse.js';
 import { compare, checkRoute } from './compare.js';
 import { report, changes } from './report.js';
 import { diagram } from './diagram.js';
@@ -7,11 +7,14 @@ import beforeSource from '../examples/before.mmd';
 import afterSource from '../examples/after.mmd';
 import fixedSource from '../examples/fixed.mmd';
 import shortcutSource from '../examples/shortcut.mmd';
+import ordersBefore from '../examples/orders-before.md';
+import ordersAfter from '../examples/orders-after.md';
 import { lostRequirements } from './required.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => [...document.querySelectorAll(selector)];
 const inputs = [$('before'), $('after')];
+const pickers = [$('block0'), $('block1')];
 const selectors = [$('from'), $('via'), $('to')];
 const translations = {
   share: ['Copy demo link', '复制示例链接'], shared: ['Demo link copied', '已复制示例链接'],
@@ -23,6 +26,9 @@ const translations = {
   sub: ['See which steps a new route skips. Paste Mermaid or Markdown to compare.', '粘贴 Mermaid 或 Markdown，找出新路线绕过的所有必经步骤。'],
   example: ['Example', '示例'], source: ['Mermaid source', 'Mermaid 源码'], swap: ['Swap', '交换'],
   before: ['Before', '修改前'], after: ['After', '修改后'], open: ['Open file', '打开文件'],
+  beforeBlock: ['Diagram before', '修改前的流程图'], afterBlock: ['Diagram after', '修改后的流程图'],
+  selectBlock: ['Choose a diagram', '请选择流程图'],
+  pickBlock: ['Choose a diagram in each file with multiple Mermaid blocks.', '文档中有多个 Mermaid 代码块，请选择要对比的流程图。'],
   run: ['Compare diagrams', '对比流程图'], diff: ['Overlay', '叠加对比'], added: ['Added', '新增'],
   removed: ['Removed', '删除'], changed: ['Changed', '修改'], bypass: ['Bypass path', '绕行路径'],
   check: ['Required step check', '必经步骤检查'], from: ['Start', '起点'], via: ['Required step', '必经步骤'],
@@ -48,8 +54,8 @@ const translations = {
   saveSvg: ['Download the visible SVG', '下载当前 SVG'],
   saveZip: ['Download both diagrams, SVG and report', '下载两份源码、SVG 和报告'],
   minus: ['Zoom out', '缩小'], plus: ['Zoom in', '放大'], fit: ['Fit to view', '适应画面'],
-  starting: ['Paste one Mermaid flowchart per side, or open two UTF-8 files. Markdown with one top-level Mermaid block works too. Click Compare diagrams or use Ctrl / ⌘ + Enter. Keep IDs stable across edits. Try a fix redirects Express through Review. Copy demo link shares the built-in example with its default selections only.\n\nChoose a start, a required step and a destination. Purple highlights a shortest bypass. The overlay combines added and removed arrows. Only arrows present in each individual version are used to check its routes.\n\nUse directed arrows such as --> or <-->. Each side accepts 100 nodes, 200 arrows and 24,000 UTF-16 units. Omit subgraphs, HTML, click actions and configuration. Layout, styling and arrow line weights are ignored. Long labels are abbreviated on the map. See All connections for complete names and directions.\n\nZIP includes both diagram sources without surrounding Markdown, the visible diagram and the Markdown report. Review the contents before sharing.',
-  '粘贴两份 Mermaid 流程图，或打开两个 UTF-8 文件。每份 Markdown 可包含一个顶层 Mermaid 代码块，点击“对比流程图”或按 Ctrl / ⌘ + Enter。同一节点在两个版本中应使用相同 ID。点击“试试修复”，让加急订单也经过审核。复制示例链接只会分享内置示例及默认选项。\n\n选择起点、必经步骤和终点。紫色高亮一条最短绕行路径。叠加图同时展示新增和删除的连线，路径判断只使用各自版本中实际存在的箭头。\n\n请使用 --> 或 <--> 等有向箭头。每侧最多 100 个节点、200 条有向边、24,000 个 UTF-16 单元。请移除子图、HTML、点击动作和配置指令。比较时忽略布局、样式与箭头线宽。图中的长标签会缩短，“全部连线”可查看完整名称和方向。\n\nZIP 包含两份流程图源码（不含代码块外的文字）、当前 SVG 和 Markdown 报告，请核对后再分享。'],
+  starting: ['Paste one Mermaid flowchart per side, or open two UTF-8 files. For Markdown with multiple diagrams, select a top-level Mermaid block by section and line on each side. Click Compare diagrams or use Ctrl / ⌘ + Enter. Keep IDs stable across edits. Try a fix redirects Express through Review. Copy demo link shares the built-in example with its default selections only.\n\nChoose a start, a required step and a destination. Purple highlights a shortest bypass. The overlay combines added and removed arrows. Only arrows present in each individual version are used to check its routes.\n\nUse directed arrows such as --> or <-->. Each selected graph accepts 100 nodes and 200 arrows. Each file is limited to 24,000 UTF-16 units including Markdown. Omit subgraphs, HTML, click actions and configuration. Layout, styling and arrow line weights are ignored. Long labels are abbreviated on the map. See All connections for complete names and directions.\n\nZIP includes both diagram sources without surrounding Markdown, the visible diagram and the Markdown report. Review the contents before sharing.',
+  '粘贴两份 Mermaid 流程图，或打开两个 UTF-8 文件。如果 Markdown 有多张图，按章节和行号分别选择顶层 Mermaid 代码块。点击“对比流程图”或按 Ctrl / ⌘ + Enter。同一节点在两个版本中应使用相同 ID。点击“试试修复”，让加急订单也经过审核。复制示例链接只会分享内置示例及默认选项。\n\n选择起点、必经步骤和终点。紫色高亮一条最短绕行路径。叠加图同时展示新增和删除的连线，路径判断只使用各自版本中实际存在的箭头。\n\n请使用 --> 或 <--> 等有向箭头。每张选中的图最多 100 个节点、200 条有向边。每份文件含 Markdown 全文最多 24,000 个 UTF-16 单元。请移除子图、HTML、点击动作和配置指令。比较时忽略布局、样式与箭头线宽。图中的长标签会缩短，“全部连线”可查看完整名称和方向。\n\nZIP 包含两份流程图源码（不含代码块外的文字）、当前 SVG 和 Markdown 报告，请核对后再分享。'],
 };
 
 const paths = {
@@ -96,6 +102,7 @@ const samples = [
   ],selection:['A','B','C']},
   {key:'fixed',title:['Order · fixed','订单修复后'],sources:[beforeSource, fixedSource],selection:['order','review','ship']},
   {key:'shortcut',title:['One new arrow','新增一条直连'],sources:[beforeSource, shortcutSource],selection:['order','review','ship']},
+  {key:'markdown',title:['Markdown','多图文档'],sources:[ordersBefore,ordersAfter],blocks:[2,1],selection:['order','review','ship']},
 ];
 const exampleUrl = 'https://gal111111.github.io/mermaid-route-diff/';
 const sampleLabels = {
@@ -103,10 +110,12 @@ const sampleLabels = {
   Pack:'打包', Ship:'发货', Express:'加急', 'Quick dispatch':'快速发货',
   'Pull request':'合并请求', 'CI tests':'自动化测试', Tests:'测试', Deploy:'部署',
   Plan:'计划', Draft:'起草', Publish:'发布',
+  'Return request':'申请退货', Refund:'退款',
 };
 function sampleSource(source) {
   if (lang !== 'zh') return source;
-  return source.replace(/([\[{|])([^\]{}|\n]+)([\]}|])/g,
+  return source.replace('# Store workflows','# 商店流程').replace('## Returns','## 退货')
+    .replace('## Order fulfillment','## 订单履约').replace(/([\[{|])([^\]{}|\n]+)([\]}|])/g,
     (match,open,label,close)=>open+(Object.hasOwn(sampleLabels,label)?sampleLabels[label]:label)+close);
 }
 let lang = navigator.language.startsWith('zh') ? 'zh' : 'en';
@@ -116,7 +125,34 @@ const t = key => translations[key][Number(lang === 'zh')];
 const mobile = matchMedia('(max-width: 760px)');
 const display = (g,id) => g.nodes.find(n=>n.id===id)?.label || id;
 
-function translate() {
+const readBlocks = () => pickers.map(p=>p.value ? Number(p.value) : undefined);
+const missingBlock = () => pickers.find(p=>!p.parentElement.hidden && !p.value);
+function showBlock(i) {
+  const line = pickers[i].selectedOptions[0]?.dataset.line;
+  const el = inputs[i];
+  if (line) el.scrollTop = (Number(line)-2) * parseFloat(getComputedStyle(el).lineHeight);
+}
+function updatePicker(i, wanted) {
+  const picker = pickers[i];
+  let diagrams = [];
+  // While typing, an unfinished fence is normal. Compare reports the error.
+  try { diagrams = listDiagrams(inputs[i].value); } catch {}
+  picker.replaceChildren();
+  picker.parentElement.hidden = diagrams.length < 2;
+  if (diagrams.length < 2) return;
+  const options = diagrams.map(({number,heading,line})=>{
+    const title = heading.length > 60 ? heading.slice(0,59)+'…' : heading;
+    const option = new Option(['#'+number, title, 'L'+line].filter(Boolean).join(' · '), number);
+    option.dataset.line = line;
+    return option;
+  });
+  picker.replaceChildren(new Option(t('selectBlock'),''), ...options);
+  if (wanted && wanted <= diagrams.length) picker.value = String(wanted);
+  showBlock(i);
+}
+
+function translate(blocks=readBlocks()) {
+  $('toast').hidden = true;
   document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
   $('lang').textContent = lang === 'en' ? '中文' : 'English';
   for (const el of all('[data-t]')) el.textContent = t(el.dataset.t);
@@ -133,6 +169,7 @@ function translate() {
   $('examples').replaceChildren(...samples.map((s,i)=>new Option(s.title[Number(lang==='zh')],i)));
   if (sample < 0) $('examples').add(new Option(t('custom'), -1));
   $('examples').value = sample;
+  pickers.forEach((_,i)=>updatePicker(i, blocks[i]));
   if (state) {
     state.lang = lang;
     fillSelectors(state.selection);
@@ -142,6 +179,7 @@ function translate() {
 
 function reset(reason) {
   state = null;
+  $('toast').hidden = true;
   notice = reason;
   $('notice').hidden = false;
   $('notice').textContent = t(reason);
@@ -165,14 +203,21 @@ function modified() {
     input.removeAttribute('aria-invalid');
     $('err'+i).textContent = '';
   });
-  reset('dirty');
+  reset(missingBlock() ? 'pickBlock' : 'dirty');
 }
 
 async function run(wanted) {
   const seq = ++revision;
+  const missing = missingBlock();
+  if (missing) {
+    reset('pickBlock');
+    missing.focus();
+    return;
+  }
+  const blocks = readBlocks();
   const texts = inputs.map(el=>el.value);
   reset('comparing');
-  const results = await Promise.allSettled(texts.map(parseFlow));
+  const results = await Promise.allSettled(texts.map((text,i)=>parseFlow(text, blocks[i])));
   if (seq !== revision) return;
   results.forEach((result,i) => {
     const bad = result.status === 'rejected';
@@ -185,7 +230,7 @@ async function run(wanted) {
     return;
   }
   const [before,after] = results.map(r=>r.value);
-  state = {before,after,lang,texts:texts.map(diagramText),diff:compare(before,after)};
+  state = {before,after,lang,blocks,texts:texts.map((text,i)=>diagramText(text, blocks[i])),diff:compare(before,after)};
   fillSelectors(wanted);
   $('notice').hidden = true;
   $('verdict').hidden = false;
@@ -394,7 +439,9 @@ $('credits').onclick = ()=>dialog(t('credits'), $('licenses').content.textConten
 $('close').onclick = ()=>$('dialog').close();
 $('swap').onclick = ()=>{
   const wanted = state?.selection ?? previousSelection;
+  const reversed = readBlocks().reverse();
   [inputs[0].value,inputs[1].value] = [inputs[1].value,inputs[0].value];
+  pickers.forEach((_,i)=>updatePicker(i,reversed[i]));
   modified();
   run(wanted);
 };
@@ -404,7 +451,15 @@ $('run').onclick = ()=>{
   });
 };
 inputs.forEach((el,i)=>{
-  el.oninput=modified;
+  el.oninput=()=>{updatePicker(i);modified()};
+  pickers[i].onchange=()=>{
+    if (state) previousSelection = state.selection;
+    showBlock(i);
+    if (missingBlock()) {
+      ++revision;
+      reset('pickBlock');
+    } else run(previousSelection ?? samples[sample]?.selection);
+  };
   el.onkeydown=e=>{
     if (e.key==='Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('run').click(); }
   };
@@ -419,7 +474,7 @@ $('picker').onchange=async e=>{
   try {
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     inputs[i].value=text;
-    modified();
+    inputs[i].oninput();
   } catch { toast(t('unreadable')); }
 };
 for (const b of all('[data-mode]')) b.onclick=()=>{mode=b.dataset.mode;zoom=1;draw()};
@@ -436,6 +491,7 @@ new ResizeObserver(resize).observe($('viewport'));
 mobile.addEventListener('change',draw);
 function loadExample(i, retainView=false) {
   const wanted = retainView ? state?.selection : undefined;
+  const blocks = retainView ? readBlocks() : samples[i].blocks ?? [];
   sample=i;
   previousSelection=undefined;
   state=null;
@@ -444,7 +500,7 @@ function loadExample(i, retainView=false) {
     $('changes').click();
   }
   samples[i].sources.forEach((s,j)=>inputs[j].value=sampleSource(s.trim()));
-  translate();
+  translate(blocks);
   return run(wanted ?? samples[i].selection);
 }
 function replaceEdits() {

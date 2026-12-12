@@ -16,7 +16,7 @@ try {
   const harness = await browser.newPage({ offline:true });
   await harness.addScriptTag({content:parser.outputFiles[0].text});
   const checks = await harness.evaluate(()=>window.parserChecks);
-  assert.ok(checks>=33);
+  assert.ok(checks>=35);
   console.log(checks, 'browser parser checks passed');
   await harness.close();
   for (const width of [1440,390,768,320]) {
@@ -167,6 +167,64 @@ try {
     await page.waitForFunction(()=>document.querySelector('#examples').value==='1');
     await wait();
     assert.match(await shown('#verdict'),/restored/);
+    assert.ok(await page.locator('#block0').isHidden());
+    await page.evaluate(()=>location.hash='markdown-en');
+    await page.waitForFunction(()=>document.querySelector('#examples').value==='6');
+    await wait();
+    const picked = ()=>Promise.all(['#block0','#block1'].map(id=>page.inputValue(id)));
+    assert.deepEqual(await picked(),['2','1']);
+    assert.match(await shown('#block0 option:checked'), /Order fulfillment · L13/);
+    assert.match(await shown('#verdict'),/New bypass/);
+    assert.ok(await page.locator('#toast').isHidden());
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.evaluate(()=>scrollTo(0,0));
+    await page.screenshot({path:output+'/markdown-'+width+'.png',fullPage:true});
+    if (width===1440) {
+      const zip = unzipSync(await download('#bundle'));
+      assert.match(strFromU8(zip['before.mmd']), /Flagged/);
+      assert.match(strFromU8(zip['after.mmd']), /Express/);
+      assert.match(strFromU8(zip['review.md']), /Before · Mermaid block 2 → After · Mermaid block 1/);
+      for (const bytes of Object.values(zip)) {
+        assert.doesNotMatch(strFromU8(bytes), /Return request|Returns|Store workflows|Order fulfillment/);
+      }
+    }
+    await click('#lang');
+    await wait();
+    assert.deepEqual(await picked(),['2','1']);
+    assert.match(await shown('#block0 option:checked'), /订单履约/);
+    assert.match(await shown('#verdict'),/新增绕行/);
+    await click('#swap');
+    await wait();
+    assert.deepEqual(await picked(),['1','2']);
+    assert.match(await shown('#verdict'),/已恢复/);
+    const text = await page.inputValue('#before');
+    await page.fill('#before',text+'\nPrivate notes');
+    assert.deepEqual(await picked(),['','2']);
+    assert.ok(await page.locator('#bundle').isDisabled());
+    await click('#run');
+    assert.match(await shown('#notice'),/请选择/);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'block0');
+    await page.selectOption('#block0','1');
+    await wait();
+    assert.match(await shown('#verdict'),/已恢复/);
+    assert.ok(await page.locator('#bundle').isEnabled());
+    await click('#lang');
+    assert.deepEqual(await picked(),['1','2']);
+    assert.match(await page.inputValue('#before'),/Private notes/);
+    assert.ok(await page.locator('#share').isDisabled());
+    await page.selectOption('#block0','2');
+    await page.selectOption('#block1','1');
+    await wait();
+    assert.equal(await shown('#count'),'0');
+    await click('#load0');
+    await page.locator('#picker').setInputFiles({name:'store.md',mimeType:'text/markdown',
+      buffer:Buffer.from(text+'\n## Notes')});
+    await page.waitForFunction(()=>document.querySelector('#block0').value==='');
+    assert.deepEqual(await picked(),['','1']);
+    assert.ok(await page.locator('#md').isDisabled());
+    await page.selectOption('#block0','2');
+    await wait();
+    assert.equal(await shown('#count'),'0');
     assert.deepEqual(errors,[]);
     await page.close();
     console.log('Verified',width,'px offline');
