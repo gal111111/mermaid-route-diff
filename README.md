@@ -25,17 +25,18 @@ In the original diagram, every order that reaches **Ship** goes through **Review
 | [Express shipping](https://gal111111.github.io/mermaid-route-diff/#order-en) | Follow Order placed → Express → Pack → Ship. It skips Review. |
 | [Corrected express lane](https://gal111111.github.io/mermaid-route-diff/#fixed-en) | Every route to Ship visits Review again. |
 | [One new arrow](https://gal111111.github.io/mermaid-route-diff/#shortcut-en) | A direct link skips **both** Review and Pack. Select either step to trace the bypass. |
+| [Reordered Markdown sections](https://gal111111.github.io/mermaid-route-diff/#markdown-en) | Order fulfillment moved from block 2 to block 1. Compare it without including the returns diagram. |
 | [Release pipeline](https://gal111111.github.io/mermaid-route-diff/#release-en) | Removing a shortcut makes CI tests mandatory. |
 | [Refund loop](https://gal111111.github.io/mermaid-route-diff/#refund-en) | The destination still exists but can no longer be reached. |
 | [Reordered lines](https://gal111111.github.io/mermaid-route-diff/#reorder-en) | A different layout and source order produce zero graph changes. |
 
 ## Compare your own diagrams
 
-1. Paste a flowchart on each side, or open two local files. A Markdown document may contain **one top-level fenced Mermaid block**. Keep node IDs stable across versions.
+1. Paste a flowchart on each side, or open two local files. For Markdown with several top-level Mermaid blocks, pick a diagram on each side by section heading and line number. Keep node IDs stable across versions.
 2. Choose **Compare diagrams** or press Ctrl/⌘ + Enter. Set **Start**, **Required step** and **Destination**. Use **Before** and **After** to inspect the routes separately. The overlay combines both revisions.
 3. Select another newly skippable step, inspect the text directions in **All connections**, or copy a Markdown review. Download the visible SVG or a ZIP containing both diagram sources, the SVG and the report.
 
-The browser processes diagrams locally without an account, API key or remote renderer. **Copy demo link** shares only a built-in example and language with default selections. Editing either diagram disables it. ZIP files omit surrounding Markdown prose but retain diagram text and comments. Review them before sharing.
+The browser processes diagrams locally without an account, API key or remote renderer. **Copy demo link** shares only a built-in example and language with default selections. Editing either diagram disables it. ZIP files include only the selected diagrams, their comments, the SVG and the report. Review them before sharing.
 
 ## Check diagrams in GitHub Actions
 
@@ -45,7 +46,7 @@ Already have two files in a checked-out workspace? Add this step to an Ubuntu ru
 
 ```yaml
 - name: Check the order diagram
-  uses: gal111111/mermaid-route-diff@v0.2.0
+  uses: gal111111/mermaid-route-diff@v0.3.0
   with:
     before: examples/before.mmd
     after: examples/after.mmd
@@ -56,6 +57,8 @@ Already have two files in a checked-out workspace? Add this step to an Ubuntu ru
 ```
 
 The bundled example intentionally fails. The action writes a job summary and exposes a `regression` output. Omit `fail-on-regression` for a report-only trial. A previously required **selected** step triggers a regression if it becomes optional or its route breaks. Other newly skippable steps appear in the report. Existing bypasses do not trigger a regression.
+
+For [Markdown with several diagrams](docs/cli.md#pick-a-diagram-in-a-markdown-file), set `before-block` and `after-block` under `with`. The [old file](examples/orders-before.md) and [new file](examples/orders-after.md) use `2` and `1` respectively. The CLI equivalents are `--before-block 2 --after-block 1`. An ambiguous selection stops the check.
 
 The action installs Node.js 24 and locked dependencies. Diagram labels and IDs appear in the job summary. Anyone who can read the run can see them.
 
@@ -76,11 +79,13 @@ The report shows **New bypass** and the route through Express. Replace `examples
 
 - **Structure.** The [Mermaid](https://github.com/mermaid-js/mermaid) 12.4.1 parser supplies node IDs, labels, shapes and directed arrows. A new ID counts as a removal and an addition. Identical parallel labels cancel in pairs. Remaining labels pair in sorted order. Layout, styling, line weight and declaration order are ignored.
 - **Paths.** For each revision, a breadth-first search excludes the selected step and looks for a shortest bypass. If none exists, a second search checks reachability with the step present. The list of newly skippable steps covers intermediate nodes, including removed ones, when both revisions connect the selected endpoints.
-- **Limits.** One flat `flowchart` or `graph` per input, up to 100 nodes, 200 directed arrows and 24,000 UTF-16 units including Markdown. Supported arrows include `-->`, `-.->`, `==>` and `<-->`. Two-way links count twice. Omit subgraphs, directives, click actions, images, HTML and undirected edges.
+- **Limits.** Choose one flat `flowchart` or `graph` per side. Each selected diagram can have up to 100 nodes and 200 directed arrows. Each input can contain up to 24,000 UTF-16 units including Markdown. Supported arrows include `-->`, `-.->`, `==>` and `<-->`. Two-way links count twice. Omit subgraphs, directives, click actions, images, HTML and undirected edges.
 
 **A path is evidence about a diagram.** Arrow labels are text. Check the code or business rules to decide whether a route can actually run. The preview simplifies some shapes and shortens long labels.
 
 ## Project and credits
+
+[Download videos, GIFs and bilingual introductions](https://github.com/gal111111/mermaid-route-diff/releases/latest/download/RouteDiff-press-kit.zip)
 
 An independent [MIT-licensed](LICENSE) project by [gal111111](https://github.com/gal111111), built with [Mermaid](https://github.com/mermaid-js/mermaid), [Dagre](https://github.com/dagrejs/dagre), [fflate](https://github.com/101arrowz/fflate) and [jsdom](https://github.com/jsdom/jsdom). The offline file includes dependency notices under **Open-source licenses**.
 

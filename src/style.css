@@ -37,6 +37,8 @@ h2 .icon{width:18px;height:18px;color:var(--accent)}
 .edit{padding:11px 17px 0;flex:1}
 .edit .row{margin:0 0 6px;min-height:33px}
 .edit label{font-weight:610;font-size:13px;display:flex;align-items:center;gap:7px}
+.edit .blockPick{flex-direction:column;align-items:stretch;gap:4px;min-width:0;margin:0 0 8px;color:#5b5080;font-size:12px}
+.blockPick select{background:#faf9ff;border-color:#cec5f8;height:35px}
 .dot{background:#9399ad;width:8px;height:8px}
 .purple{background:var(--accent)}
 .edit button{font-size:12px;padding-right:4px}

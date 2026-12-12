@@ -10,7 +10,12 @@ the job. [Try the example in your browser](https://gal111111.github.io/mermaid-r
 ## 1. Establish a baseline
 
 Start with this file on the target branch, or adapt the path and node IDs
-to a diagram you already have. Use one top-level Mermaid block per file.
+to a diagram you already have. This workflow pins v0.2.0 for a single diagram.
+
+For multiple diagrams, use [the block selection example](cli.md#pick-a-diagram-in-a-markdown-file)
+with `gal111111/mermaid-route-diff@v0.3.0` or its commit SHA. Count top-level
+Mermaid fences separately at each revision. Check the numbers again if a
+pull request moves sections.
 
 ````markdown
 # Order fulfillment

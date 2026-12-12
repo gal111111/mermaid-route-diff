@@ -41,10 +41,39 @@ pair, even if the selected step is still required. Only the selected step
 controls the exit code. Both endpoints must be connected in each version for
 the list to appear.
 
-Each input can be a plain Mermaid `flowchart` or `graph`, or a Markdown file
-with one top-level fenced `mermaid` block (backticks or tildes). To compare
-two READMEs, replace the example paths with the two `.md` files. If your file
-has several Mermaid blocks, extract one per side first.
+## Pick a diagram in a Markdown file
+
+The order diagram moved from the second Mermaid block in
+[the original document](../examples/orders-before.md) to the first block in
+[the proposal](../examples/orders-after.md). Compare that pair directly.
+
+```sh
+node src/cli.js examples/orders-before.md examples/orders-after.md \
+  --before-block 2 --after-block 1 --from order --via review --to ship
+```
+
+The report shows a new route around Review. Add `--fail-on-regression` to
+exit with status 1. In a GitHub Actions step, use the same numbers in
+the action's `with` section.
+
+```yaml
+with:
+  before: examples/orders-before.md
+  before-block: '2'
+  after: examples/orders-after.md
+  after-block: '1'
+  from: order
+  via: review
+  to: ship
+```
+
+Count top-level fenced `mermaid` blocks in document order starting at 1.
+Other code languages do not count. Choose a number independently for
+each file with multiple Mermaid blocks. An ambiguous selection or a number
+outside the file's range exits with status 2. Omit the option for a single
+block or a plain Mermaid `flowchart` or `graph`. If a document is reorganized,
+check both positions again.
+
 Each file allows up to 24,000 UTF-16 code units including prose, 100
 nodes and 200 directed arrows. A two-way link counts twice. Remove subgraphs,
 click actions, image nodes, HTML labels, configuration directives and

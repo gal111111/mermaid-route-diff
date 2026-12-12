@@ -38,7 +38,7 @@ fast --> pack
 
 ## 把检查用在自己的项目里
 
-分别打开同一份 Markdown 文档修改前后的版本。每份文档可包含一个顶层 Mermaid 代码块，也可以直接粘贴流程图。保持节点 ID 一致，选好起点、必经步骤和终点，就能复制一份[中文审查报告](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/example-review.zh.md)。
+分别打开同一份 Markdown 文档修改前后的版本。文档有多张图时，按章节和行号[分别选出两个版本要比较的图](https://gal111111.github.io/mermaid-route-diff/#markdown-zh)，也可以直接粘贴流程图。保持节点 ID 一致，选好起点、必经步骤和终点，就能复制一份[中文审查报告](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/example-review.zh.md)。
 
 团队经常改流程图，可以把[这个 GitHub Actions 工作流](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/pull-requests.md)加进项目。每次提交 PR 时，它会读出两次提交中的同一份文档。先用报告模式观察，团队确认规则后，再让所选步骤的回归触发检查失败。
 

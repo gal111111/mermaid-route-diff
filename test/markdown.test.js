@@ -7,13 +7,14 @@ const dom = new JSDOM();
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 after(() => dom.window.close());
-const { parseFlow, diagramText } = await import('../src/parse.js');
+const { parseFlow, diagramText, listDiagrams } = await import('../src/parse.js');
 
 const flow = 'flowchart LR\nA[Order] --> B{Review} --> C[Ship]';
 const block = ['```mermaid', flow, '```'].join('\n');
 
 test('raw source is preserved, even with a fence inside a node label', async () => {
   const source = '%% Example\r\ngraph TD\r\nA["Fences\n```mermaid\n```\ninside"] --> B';
+  assert.deepEqual(listDiagrams(source), []);
   assert.equal(diagramText(source), source);
   assert.equal((await parseFlow(source)).nodes[0].label, 'Fences\n```mermaid\n```\ninside');
 });
@@ -50,6 +51,66 @@ test('multiple, missing, empty and mismatched blocks do not silently select a di
     await assert.rejects(parseFlow('# Page\n````mermaid\n' + flow + '\n' + close), /fence opened on line 2/);
   }
   await assert.rejects(parseFlow(block + '\n~~~python'), /fence opened/);
+});
+
+test('only Mermaid fences are numbered, with the nearest ATX heading and first body line', () => {
+  const doc = [
+    '\uFEFF~~~mermaid', 'graph LR; X --> Y', '~~~',
+    '   ##  发货 C#  ###  ', 'Paragraph', '````markdown', '# hidden', '```mermaid', '```', '````',
+    '####### ignored', '#no space', '    # code', '~~~js', '# fake', '~~~',
+    '~~~ MERMAID title="Order"', '%% Keep this', '# hidden too', 'graph LR; A --> B', '~~~~',
+    '```mermaid', 'graph LR; B --> C', '```',
+    '######\tReturns', '```mermaid', '```',
+    '##', '```mermaid', 'graph LR; C --> D', '```',
+  ].join('\r\n');
+  assert.deepEqual(listDiagrams(doc), [
+    { number: 1, line: 2, heading: '', source: 'graph LR; X --> Y' },
+    { number: 2, line: 18, heading: '发货 C#', source: '%% Keep this\n# hidden too\ngraph LR; A --> B' },
+    { number: 3, line: 23, heading: '发货 C#', source: 'graph LR; B --> C' },
+    { number: 4, line: 27, heading: 'Returns', source: '' },
+    { number: 5, line: 30, heading: '', source: 'graph LR; C --> D' },
+  ]);
+  for (const input of ['', '## no diagram', flow, '````md\n' + block + '\n````']) {
+    assert.deepEqual(listDiagrams(input), []);
+  }
+});
+
+test('parse only the selected diagram and export just its body', async () => {
+  const bad = ['# Other', '```mermaid', '%% Note', 'flowchart LR', 'A -->', '```'].join('\n');
+  const doc = [block, bad, '~~~mermaid', 'sequenceDiagram', '~~~', '## Final', block].join('\n');
+  assert.throws(() => diagramText(doc), /multiple Mermaid blocks/);
+  await assert.rejects(parseFlow(doc, 2), /near line 9\./);
+  await assert.rejects(parseFlow(doc, 3), /flowchart/);
+  assert.equal(diagramText(doc, 4), flow);
+  assert.deepEqual(await parseFlow(doc, 4), await parseFlow(flow));
+  const second = 'graph LR; D --> E';
+  const pair = block + '\n```mermaid\n' + second + '\n```';
+  const [left, right] = await Promise.all([parseFlow(pair, 1), parseFlow(pair, 2)]);
+  assert.equal(left.nodes[0].id, 'A');
+  assert.equal(right.nodes[0].id, 'D');
+  assert.equal(diagramText(pair, 2), second);
+});
+
+test('diagram selection is strictly one-based, including raw and single inputs', async () => {
+  for (const [input, outOfRange] of [[flow, 2], [block, 2], [block + '\n' + block, 3]]) {
+    assert.equal(diagramText(input, 1), flow);
+    assert.deepEqual(await parseFlow(input, 1), await parseFlow(flow));
+    for (const number of [0, -1, 1.5, '1', null, NaN, Infinity, outOfRange]) {
+      assert.throws(() => diagramText(input, number), /diagram number/);
+      await assert.rejects(parseFlow(input, number), /diagram number/);
+    }
+  }
+});
+
+test('the whole document must fit and all fences must close even after the selection', async () => {
+  for (const [input, expected] of [
+    [block + '\n' + 'x'.repeat(24_000), /24,000/],
+    [block + '\n~~~mermaid\n' + flow, /fence opened on line 5/],
+  ]) {
+    assert.throws(() => listDiagrams(input), expected);
+    assert.throws(() => diagramText(input, 1), expected);
+    await assert.rejects(parseFlow(input, 1), expected);
+  }
 });
 
 test('syntax locations refer to the document, and failures do not affect the next input', async () => {
