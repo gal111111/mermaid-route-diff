@@ -1,0 +1,51 @@
+name: Verify RouteDiff
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: node test/browser.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: routediff-offline
+          path: dist/index.html
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: bypass
+        with:
+          before: examples/before.mmd
+          after: examples/after.mmd
+          from: order
+          via: review
+          to: ship
+      - name: Check output
+        env:
+          RESULT: ${{ steps.bypass.outputs.regression }}
+        run: test "$RESULT" = true
+      - uses: ./
+        id: restored
+        with:
+          before: examples/after.mmd
+          after: examples/before.mmd
+          from: order
+          via: review
+          to: ship
+          lang: zh
+          fail-on-regression: 'true'
+      - name: Check restored route
+        env:
+          RESULT: ${{ steps.restored.outputs.regression }}
+        run: test "$RESULT" = false

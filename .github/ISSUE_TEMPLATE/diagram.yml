@@ -1,0 +1,31 @@
+name: Unexpected diagram result
+description: Show a missed change or a route that should read differently.
+body:
+  - type: markdown
+    attributes:
+      value: Please replace private labels and IDs with a small fictional example. Issues are public.
+  - type: textarea
+    id: original
+    attributes:
+      label: Before
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: After
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: selection
+    attributes:
+      label: Start, required step and destination IDs
+      placeholder: order, review, ship
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect and what did you see?
+    validations:
+      required: true

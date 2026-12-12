@@ -1,0 +1,24 @@
+{
+  "name": "mermaid-route-diff",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": "^22.12.0 || >=24"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.5",
+    "fflate": "0.8.4",
+    "jsdom": "28.1.0",
+    "mermaid": "12.4.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}

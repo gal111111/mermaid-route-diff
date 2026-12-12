@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%HASH%%'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Compare two Mermaid flowcharts locally. Spot a route skipping a required step, inspect graph changes, export an SVG and copy a Markdown review.">
+<title>RouteDiff · Mermaid flowchart comparison</title>
+<link rel="icon" href="data:,">
+<style>%%CSS%%</style>
+</head>
+<body>
+<header><div class="bound bar">
+  <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#6240df"/><path d="M8 11h7c6 0 3 14 10 14h3M8 25h7c6 0 3-14 10-14h3" stroke="white" fill="none" stroke-width="2.3" stroke-linecap="round"/><g fill="#fff"><circle cx="8" cy="11" r="2.6"/><circle cx="8" cy="25" r="2.6"/><circle cx="28" cy="11" r="2.6"/><circle cx="28" cy="25" r="2.6"/></g></svg>RouteDiff</div>
+  <span class="private"><i></i><span data-t="private"></span></span>
+  <div class="end">
+    <button id="lang" class="bare">中文</button><button id="help" class="bare" data-icon="help"><span data-t="help"></span></button>
+    <a class="github" target="_blank" rel="noopener noreferrer" href="https://github.com/gal111111/mermaid-route-diff" data-icon="star"><span data-t="star"></span></a>
+  </div>
+</div></header>
+<main class="bound">
+  <div class="hero">
+    <div><h1 data-t="title"></h1><p data-t="sub"></p></div>
+    <div class="example"><label for="examples" data-t="example"></label><select id="examples"></select></div>
+  </div>
+  <div class="work">
+    <section class="panel inputs">
+      <div class="row top"><h2 data-icon="code" data-t="source"></h2><button id="swap" class="bare" data-icon="swap"><span data-t="swap"></span></button></div>
+      <div class="edit">
+        <div class="row"><label for="before"><i class="dot"></i><span data-t="before"></span></label><button id="load0" data-icon="upload" class="bare"><span data-t="open"></span></button></div>
+        <textarea id="before" autocorrect="off" spellcheck="false" wrap="off" autocapitalize="off" aria-describedby="err0"></textarea>
+        <p id="err0" class="error" role="alert"></p>
+      </div>
+      <div class="edit">
+        <div class="row"><label for="after"><i class="dot purple"></i><span data-t="after"></span></label><button id="load1" data-icon="upload" class="bare"><span data-t="open"></span></button></div>
+        <textarea id="after" autocorrect="off" spellcheck="false" wrap="off" autocapitalize="off" aria-describedby="err1"></textarea>
+        <p id="err1" class="error" role="alert"></p>
+      </div>
+      <div class="compareRow"><button class="primary" id="run" data-icon="diff"><span data-t="run"></span><kbd>⌘ ↵</kbd></button></div>
+      <input id="picker" type="file" accept=".mmd,.mermaid,.txt" hidden>
+    </section>
+    <div class="outputs">
+      <section class="panel review">
+        <div class="row top">
+          <div id="modes" class="seg"><button data-mode="diff" data-t="diff"></button><button data-mode="before" data-t="before"></button><button data-mode="after" data-t="after"></button></div>
+          <div class="end"><button id="svg" class="bare" data-icon="download">SVG</button><button id="bundle" class="bare" data-icon="box">ZIP</button></div>
+        </div>
+        <div class="canvas">
+          <div id="viewport"><div id="map"></div></div>
+          <div id="notice" role="status" hidden></div>
+          <div class="zooms"><button id="minus" data-icon="minus"></button><button id="fit">100%</button><button id="plus" data-icon="plus"></button></div>
+        </div>
+        <div class="legend"><span class="added" data-t="added"></span><span class="removed" data-t="removed"></span><span class="changed" data-t="changed"></span><span class="bypass" data-t="bypass"></span></div>
+      </section>
+      <section class="panel rule">
+        <h2 data-t="check" data-icon="route"></h2>
+        <div class="selectors">
+          <label><span data-t="from"></span><select id="from"></select></label><span>→</span>
+          <label><span data-t="via"></span><select id="via"></select></label><span>→</span>
+          <label><span data-t="to"></span><select id="to"></select></label>
+        </div>
+        <div id="verdict" aria-live="polite"><div><strong></strong><p></p></div></div>
+        <div class="hint" data-t="note"></div>
+      </section>
+    </div>
+  </div>
+  <section class="panel results">
+    <div class="row top">
+      <div class="tabs"><button id="changes" aria-pressed="true"><span data-t="list"></span> <b id="count"></b></button><button id="links" data-t="links" aria-pressed="false"></button></div>
+      <div class="end"><button id="md" data-icon="download" class="bare">.md</button><button class="soft" id="copy" data-icon="copy"><span data-t="copy"></span></button></div>
+    </div>
+    <ul id="rows"></ul>
+  </section>
+  <footer><span data-t="footer"></span><button class="bare" id="credits" data-t="credits"></button></footer>
+</main>
+<dialog id="dialog"><div class="row"><h2 id="dlgTitle"></h2><button id="close" data-icon="close" class="bare" aria-label="Close"></button></div><pre id="details" tabindex="0"></pre></dialog>
+<template id="licenses">%%NOTICES%%</template>
+<div id="toast" role="status" hidden></div>
+<noscript>Enable JavaScript to compare flowcharts locally.</noscript>
+<script>%%APP%%</script>
+</body></html>

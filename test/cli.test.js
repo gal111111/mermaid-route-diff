@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+const route = ['--from', 'A', '--via', 'B', '--to', 'C'];
+const required = 'flowchart LR\nA["收件"] --> B{Review}\nB -->|OK| C[Ship]';
+const bypass = required + '\nA -->|Express| C';
+const flag = '--fail-on-regression';
+
+function invoke(...args) {
+  const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  return result;
+}
+
+function review(t, before, after, ...options) {
+  const dir = mkdtempSync(join(tmpdir(), 'mermaid-route-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const left = join(dir, 'input before.mmd');
+  const right = join(dir, 'input after.mmd');
+  writeFileSync(left, before);
+  writeFileSync(right, after);
+  return invoke(left, right, ...route, ...options);
+}
+
+test('CLI prints Markdown with a concrete witness, and defaults to report-only', t => {
+  const result = review(t, required, bypass);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^## Mermaid route review/);
+  assert.match(result.stdout, /New bypass/);
+  assert.match(result.stdout, /收件 \(A\) → Ship \(C\)/);
+  assert.match(result.stdout, /Added.*Express/);
+});
+
+test('CLI can reject a new bypass and still emit a Chinese Markdown report', t => {
+  const result = review(t, required, bypass, flag, '--lang', 'zh');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /新增绕行路径/);
+  assert.match(result.stdout, /修改前.*Review.*Ship/);
+});
+
+test('CLI fails when a previously required route disconnects or loses its endpoint', t => {
+  const disconnected = review(t, required, 'graph LR; A --> B; C', flag);
+  assert.equal(disconnected.status, 1, disconnected.stderr);
+  assert.match(disconnected.stdout, /No directed route/);
+  const missing = review(t, required, 'graph TD; A --> B', flag);
+  assert.equal(missing.status, 1, missing.stderr);
+  assert.match(missing.stdout, /endpoint is missing/);
+});
+
+test('CLI permits pre-existing bypasses and accepts restored requirements', t => {
+  const unchanged = review(t, bypass, bypass, flag);
+  assert.equal(unchanged.status, 0, unchanged.stderr);
+  assert.match(unchanged.stdout, /Pre-existing bypass/);
+  const restored = review(t, bypass, required, flag);
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.match(restored.stdout, /now requires/);
+});
+
+test('usage and read errors exit 2 without a misleading report', () => {
+  assert.equal(invoke('--help').status, 0);
+  for (const args of [
+    [], ['a', 'b', ...route, '--lang', 'xx'], ['a', 'b', ...route, '--oops'],
+    ['a', 'b', '--from', 'A', '--via', 'A', '--to', 'C'],
+    ['not-a-real-file.mmd', cli, ...route],
+  ]) {
+    const result = invoke(...args);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /Usage:|Before: provide a readable local file/);
+  }
+});
+
+test('input diagnostics identify the affected diagram and leave stdout empty', t => {
+  const syntax = review(t, required, 'flowchart LR; A -->', flag);
+  assert.equal(syntax.status, 2, syntax.stderr);
+  assert.match(syntax.stderr, /After: Invalid Mermaid syntax/);
+  assert.equal(syntax.stdout, '');
+  const invalid = review(t, Buffer.from([0xff]), required);
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /Before: expected a UTF-8/);
+  assert.equal(invalid.stdout, '');
+});

@@ -1,0 +1,83 @@
+name: Mermaid RouteDiff
+description: Check whether a required step is still on every path between two Mermaid nodes.
+author: gal111111
+branding:
+  icon: git-branch
+  color: purple
+inputs:
+  before:
+    description: Original flowchart path inside the workspace
+    required: true
+  after:
+    description: Proposed flowchart path inside the workspace
+    required: true
+  from:
+    description: Starting node ID
+    required: true
+  via:
+    description: Required node ID
+    required: true
+  to:
+    description: Destination node ID
+    required: true
+  fail-on-regression:
+    description: Fail if a previously required route loses the step or becomes unavailable
+    default: 'false'
+  lang:
+    description: Report language, en or zh
+    default: en
+outputs:
+  regression:
+    description: 'true if a previously required step was lost, otherwise false'
+    value: ${{ steps.review.outputs.regression }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - name: Install RouteDiff dependencies in a temporary directory
+      shell: bash
+      id: prepare
+      env:
+        SOURCE: ${{ github.action_path }}
+      run: |
+        set -eu
+        tool="$(mktemp -d "$RUNNER_TEMP/routediff.XXXXXXXX")"
+        cp "$SOURCE/package.json" "$SOURCE/package-lock.json" "$tool/"
+        cp -R "$SOURCE/src" "$tool/"
+        cd "$tool"
+        npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        echo "dir=$tool" >> "$GITHUB_OUTPUT"
+    - name: Compare directed routes
+      id: review
+      shell: bash
+      env:
+        TOOL: ${{ steps.prepare.outputs.dir }}
+        BEFORE: ${{ inputs.before }}
+        AFTER: ${{ inputs.after }}
+        START: ${{ inputs.from }}
+        REQUIRED: ${{ inputs.via }}
+        DESTINATION: ${{ inputs.to }}
+        LANG_CODE: ${{ inputs.lang }}
+        ENFORCE: ${{ inputs.fail-on-regression }}
+      run: |
+        set -eu
+        case "$ENFORCE" in true|false) ;; *) echo 'Use true or false for fail-on-regression.' >&2; exit 2 ;; esac
+        for file in "$BEFORE" "$AFTER"; do
+          resolved="$(realpath -e -- "$GITHUB_WORKSPACE/$file")" || exit 2
+          case "$resolved" in "$GITHUB_WORKSPACE"/*) ;; *) echo 'Input is outside the workspace.' >&2; exit 2 ;; esac
+        done
+        result=0
+        node "$TOOL/src/cli.js" "$GITHUB_WORKSPACE/$BEFORE" "$GITHUB_WORKSPACE/$AFTER" \
+          --from="$START" --via="$REQUIRED" --to="$DESTINATION" --lang="$LANG_CODE" \
+          --fail-on-regression > "$TOOL/review.md" || result=$?
+        if [ "$result" -gt 1 ] || [ ! -s "$TOOL/review.md" ]; then exit 2; fi
+        cat "$TOOL/review.md" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$result" -eq 1 ]; then
+          echo 'regression=true' >> "$GITHUB_OUTPUT"
+          if [ "$ENFORCE" = true ]; then exit 1; fi
+        else
+          echo 'regression=false' >> "$GITHUB_OUTPUT"
+        fi
