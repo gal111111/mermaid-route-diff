@@ -243,7 +243,12 @@ try {
       await page.evaluate(()=>scrollTo(0,0));
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.checkTitle,.top,.impactFilters')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+      assert.ok(await page.evaluate(()=>[...document.querySelectorAll('textarea')].every(el=>el.scrollTop===0 && el.scrollLeft===0)));
+      const sampleLabel=page.locator('.example label');
+      if (await sampleLabel.isVisible()) assert.ok(await sampleLabel.evaluate(el=>el.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(el).lineHeight))));
+      await page.mouse.move(1,1);
       await page.screenshot({path:output+'/impact-'+lang+'-'+width+'.png',fullPage:true});
+      if (width===1440) await page.locator('.outputs').screenshot({path:output+'/impact-'+lang+'-panel.png'});
     };
     await capture('en');
     if (width===1440) {

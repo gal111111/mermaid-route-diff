@@ -25,6 +25,7 @@ header{border-bottom:1px solid var(--line);background:white}
 h1{font-size:clamp(25px,2.6vw,34px);line-height:1.18;letter-spacing:-1.25px;font-weight:710}
 .hero p{color:var(--sub);margin-top:7px;font-size:15px}
 .example{gap:9px;color:var(--sub);font-size:13px}
+.example label{flex:none;white-space:nowrap}
 .example #share{min-height:38px}
 select{width:100%;min-width:0;border:1px solid #dcdfea;box-shadow:0 1px 2px #22243806;background:white;border-radius:8px;height:38px;padding:0 8px 0 10px;font-weight:520;color:#282b41;text-overflow:ellipsis}
 .example select{min-width:170px}
@@ -84,7 +85,7 @@ kbd{font:12px var(--mono);background:#ffffff28;padding:2px 5px;border-radius:4px
 .checkTitle{min-height:32px;gap:6px;flex-wrap:wrap}
 .checkTitle .seg{max-width:100%}
 .checkTitle .seg button{padding-inline:10px}
-#impactCount{font-size:11px;color:#5633c5;background:#e7dfff;border-radius:5px;padding:1px 5px}
+#impactCount{font-size:11px;color:#5633c5;background:#e7dfff;border-radius:5px;padding:1px 5px;font-variant-numeric:tabular-nums}
 #impactCount:empty{display:none}
 #impactJSON{font-size:12px;padding-inline:5px;color:#585d74}
 .impactFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}

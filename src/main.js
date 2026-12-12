@@ -596,7 +596,12 @@ function loadExample(i, retainView=false) {
     mode='diff';
     $('changes').click();
   }
-  samples[i].sources.forEach((s,j)=>inputs[j].value=sampleSource(s.trim()));
+  samples[i].sources.forEach((s,j)=>{
+    const input = inputs[j];
+    input.value = sampleSource(s.trim());
+    input.setSelectionRange(0,0);
+    input.scrollTop = input.scrollLeft = 0;
+  });
   translate(blocks);
   return run(wanted ?? samples[i].selection,pair);
 }
