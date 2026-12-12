@@ -1,16 +1,16 @@
 # RouteDiff for Mermaid
 
-**Can an order reach shipping without review?** Compare two Mermaid flowcharts
-and see the shortest route that skips a required step. Runs locally in a browser,
-a terminal or a GitHub Actions workflow.
+**One new arrow can skip two required steps.** Compare Mermaid flowcharts
+in Markdown or standalone files. RouteDiff lists the steps a new route
+can skip and traces a shortest bypass for each one.
 
-[**Try the live demo**](https://gal111111.github.io/mermaid-route-diff/) ·
+[**Try the live demo**](https://gal111111.github.io/mermaid-route-diff/#order-en) ·
 [Download offline HTML](https://github.com/gal111111/mermaid-route-diff/releases/latest/download/RouteDiff.html) ·
 [GitHub Action](#check-diagrams-in-github-actions) · [中文](README.zh.md)
 
 [![CI](https://github.com/gal111111/mermaid-route-diff/actions/workflows/ci.yml/badge.svg)](https://github.com/gal111111/mermaid-route-diff/actions/workflows/ci.yml)
 
-[![RouteDiff showing an express path around the review step](docs/preview.png)](https://gal111111.github.io/mermaid-route-diff/)
+[![RouteDiff showing an express path around the review step](docs/route-check.png)](https://gal111111.github.io/mermaid-route-diff/#order-en)
 
 ## Try the change in 30 seconds
 
@@ -22,13 +22,25 @@ The new Express option adds a route around it.
 | [Before](examples/before.mmd) | Order placed → Review → Pack → Ship |
 | [After](examples/after.mmd) | Order placed → **Express** → Pack → Ship |
 
-Change **Required step** to **Pack**. Both branches pass through it. Swap the
-two versions to see how the review requirement was restored. Try the reordered
-example to see a source edit with zero graph changes.
+Click **Try a fix** to redirect Express through Review. [Inspect the corrected
+source](examples/fixed.mmd) or [see the full interface](docs/preview.png).
 
+For a harder case, [add one arrow from Order placed to Ship](https://gal111111.github.io/mermaid-route-diff/#shortcut-en).
+Both **Pack** and **Review** become optional. Click either step under
+**Newly skippable steps** to inspect a route around it. The list covers
+all previously required intermediate nodes between the selected endpoints,
+including steps deleted from the new diagram. It requires reachable endpoints
+in both versions. A disconnected destination has a separate warning.
+
+- **Paste a README.** Each side accepts a plain flowchart or a Markdown
+  document with one top-level fenced `mermaid` block. A second Mermaid block
+  is rejected. The ZIP keeps diagram text and omits surrounding prose.
+- **Share an example.** Copy demo link points to a built-in example in the
+  current language with its default selections. Editing either input disables
+  this control. Your own diagrams never go into the link.
 - **Review the graph.** Use the overlay or inspect each revision separately.
-  Added, removed and changed nodes and arrows appear in a text list. All
-  connections spells out directions and labels for screen reader users.
+  Added, removed and changed nodes and arrows appear in a text list. The
+  **All connections** view spells out directions and labels for screen reader users.
 - **Explain a change.** Copy the [Markdown review](docs/example-review.md) for a PR,
   export the visible SVG, or save both sources, the SVG and the report as a ZIP.
 - **Keep inputs local.** Download the single HTML file and open it offline.
@@ -37,11 +49,12 @@ example to see a source edit with zero graph changes.
 
 ## Check diagrams in GitHub Actions
 
-Provide two local `.mmd` files in the checked-out workspace and three node IDs.
+Provide two local `.mmd` or `.md` files in the checked-out workspace and three node IDs.
 The action writes a Markdown job summary and exposes a `regression` output.
 It sends no PR comments. The default is report-only. Set `fail-on-regression`
-to stop a job if a previously required step can now be skipped, a route
-disappears or an endpoint goes missing.
+to stop a job if the selected step was required and can now be skipped, or if that
+previously required route breaks. Other newly skippable steps are reported
+for review and do not change the exit code.
 
 ```yaml
 name: Order diagram review
@@ -53,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: gal111111/mermaid-route-diff@v0.1.0
+      - uses: gal111111/mermaid-route-diff@v0.2.0
         with:
           before: examples/before.mmd
           after: examples/after.mmd
@@ -101,9 +114,9 @@ The overlay combines both graphs and uses a normalized layout. Use Before
 and After to inspect actual routes. The preview simplifies some node shapes
 and abbreviates long labels.
 
-Each input supports one plain `flowchart` or `graph`, up to 100 nodes,
-200 directed arrows and 24,000 UTF-16 units. Use arrows such as `-->`,
-`-.->`, `==>` or `<-->`. Remove Markdown fences, subgraphs, directives,
+Each input supports one `flowchart` or `graph`, up to 100 nodes,
+200 directed arrows and 24,000 UTF-16 units including any Markdown. Use arrows such as `-->`,
+`-.->`, `==>` or `<-->`. Remove subgraphs, directives,
 click actions, embedded images, HTML and undirected links.
 
 ## Project and credits

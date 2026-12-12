@@ -5,8 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%HASH%%'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Compare two Mermaid flowcharts locally. Spot a route skipping a required step, inspect graph changes, export an SVG and copy a Markdown review.">
-<title>RouteDiff · Mermaid flowchart comparison</title>
+<meta name="description" content="Compare Mermaid flowcharts from Markdown or .mmd files. See which required steps can now be skipped and trace the shortest bypass. Works offline.">
+<meta property="og:title" content="RouteDiff · Which steps can your Mermaid flowchart skip?">
+<meta property="og:description" content="Try adding an express lane to an order diagram. See the path around Review and test a one-line fix.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gal111111.github.io/mermaid-route-diff/">
+<meta property="og:image" content="https://raw.githubusercontent.com/gal111111/mermaid-route-diff/main/docs/route-check.png">
+<meta property="og:image:alt" content="The new Express route skips Review on the way to Ship.">
+<meta name="twitter:card" content="summary_large_image">
+<title>RouteDiff · Compare Mermaid flowcharts</title>
 <link rel="icon" href="data:,">
 <style>%%CSS%%</style>
 </head>
@@ -22,7 +29,9 @@
 <main class="bound">
   <div class="hero">
     <div><h1 data-t="title"></h1><p data-t="sub"></p></div>
-    <div class="example"><label for="examples" data-t="example"></label><select id="examples"></select></div>
+    <div class="example"><label for="examples" data-t="example"></label><select id="examples" aria-label="Example"></select>
+      <button id="share" class="soft" data-icon="share" disabled><span data-t="share"></span></button>
+    </div>
   </div>
   <div class="work">
     <section class="panel inputs">
@@ -38,7 +47,7 @@
         <p id="err1" class="error" role="alert"></p>
       </div>
       <div class="compareRow"><button class="primary" id="run" data-icon="diff"><span data-t="run"></span><kbd>⌘ ↵</kbd></button></div>
-      <input id="picker" type="file" accept=".mmd,.mermaid,.txt" hidden>
+      <input id="picker" type="file" accept=".md,.markdown,.mmd,.mermaid,.txt" hidden>
     </section>
     <div class="outputs">
       <section class="panel review">
@@ -54,13 +63,21 @@
         <div class="legend"><span class="added" data-t="added"></span><span class="removed" data-t="removed"></span><span class="changed" data-t="changed"></span><span class="bypass" data-t="bypass"></span></div>
       </section>
       <section class="panel rule">
-        <h2 data-t="check" data-icon="route"></h2>
+        <div class="row checkTitle">
+          <h2 data-t="check" data-icon="route"></h2>
+          <button id="fix" class="soft" hidden></button>
+        </div>
         <div class="selectors">
           <label><span data-t="from"></span><select id="from"></select></label><span>→</span>
           <label><span data-t="via"></span><select id="via"></select></label><span>→</span>
           <label><span data-t="to"></span><select id="to"></select></label>
         </div>
-        <div id="verdict" aria-live="polite"><div><strong></strong><p></p></div></div>
+        <div id="verdict" aria-live="polite">
+          <div class="outcome"><strong></strong>
+            <div id="paths"></div>
+          </div>
+        </div>
+        <div id="lost" hidden></div>
         <div class="hint" data-t="note"></div>
       </section>
     </div>

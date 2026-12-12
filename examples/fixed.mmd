@@ -1,0 +1,6 @@
+flowchart LR
+  order[Order placed] --> review{Review}
+  review -->|Approved| pack[Pack]
+  order --> fast[Express]
+  fast --> review
+  pack --> ship([Ship])

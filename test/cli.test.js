@@ -62,6 +62,15 @@ test('CLI permits pre-existing bypasses and accepts restored requirements', t =>
   assert.match(restored.stdout, /now requires/);
 });
 
+test('one new arrow can bypass multiple steps in Markdown, while the gate tracks only the selected ID', t => {
+  const source = 'flowchart LR\nA --> B --> X --> Y --> C';
+  const doc = s => ['# Internal draft', '```mermaid', s, '```', 'Private notes'].join('\n');
+  const result = review(t, doc(source), doc(source+'\nB --> C'), flag);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Newly skippable steps.*\(2\).* X .* Y /);
+  assert.doesNotMatch(result.stdout, /Internal draft|Private notes/);
+});
+
 test('usage and read errors exit 2 without a misleading report', () => {
   assert.equal(invoke('--help').status, 0);
   for (const args of [

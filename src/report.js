@@ -1,6 +1,9 @@
+import { lostRequirements } from './required.js';
+
 const copy = {
   en: {
     title: 'Mermaid route review', before: 'Before', after: 'After',
+    lost: 'Newly skippable steps between these endpoints',
     start: 'Start', via: 'Required step', end: 'Destination', absent: 'Missing IDs',
     required: 'Every route passes through the selected step.',
     bypass: 'A route skips the selected step.',
@@ -18,6 +21,7 @@ const copy = {
   },
   zh: {
     title: 'Mermaid 流程审查', before: '修改前', after: '修改后',
+    lost: '这两个端点之间现在可以跳过的原必经步骤',
     start: '起点', via: '必经步骤', end: '终点', absent: '缺失的 ID',
     required: '所有路径都经过所选步骤。',
     bypass: '存在跳过所选步骤的路径。',
@@ -108,6 +112,7 @@ export function report({ before, after, diff, selection, checks, lang = 'en' }) 
   const t = copy[lang] ?? copy.en;
   const [start, via, end] = selection;
   const [previous, next] = checks;
+  const lost = lostRequirements(before, after, start, end);
   const rows = changes({ before, after, diff, lang });
   const lines = [
     '## ' + t.title, '',
@@ -115,6 +120,7 @@ export function report({ before, after, diff, selection, checks, lang = 'en' }) 
     `${t.start} ${code(start)} · ${t.via} ${code(via)} · ${t.end} ${code(end)}`, '',
     `- **${t.before}** ${routeSummary(before, previous, t)}`,
     `- **${t.after}** ${routeSummary(after, next, t)}`, '',
+    ...(lost.length ? [`**${t.lost} (${lost.length})** ` + lost.map(code).join(', '), ''] : []),
     '> ' + t.note, '',
     `### ${t.changes} (${rows.length})`, '',
   ];

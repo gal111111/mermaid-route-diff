@@ -59,16 +59,59 @@ for (const [shape, ...aliases] of [
   for (const alias of aliases) shapeAliases.set(alias, shape);
 }
 
-async function readFlow(source) {
-  if (typeof source !== 'string' || !source.trim()) throw new Error('Paste a Mermaid flowchart.');
-  if (source.length > MAX_SOURCE) throw new Error('Use at most 24,000 characters per diagram.');
+const header = /^\s*(?:flowchart|graph)(?=\s|;|$)/;
+const comments = /^[ \t]*%%.*$/gm;
+
+// Scan top-level Markdown fences only. Track other languages as well, so a
+// literal Mermaid example inside a longer code fence is never the diagram.
+function diagramSource(input) {
+  if (typeof input !== 'string' || !input.trim()) throw new Error('Paste a Mermaid flowchart.');
+  if (input.length > MAX_SOURCE) throw new Error('Use at most 24,000 characters per diagram.');
+  const text = input.replace(/^\uFEFF/, '');
+  // In a raw flowchart a fence can be part of a multiline node label.
+  // A sentence starting with "graph changes" is still Markdown prose.
+  const first = text.replace(comments, '').trimStart().split(/[\r\n;]/, 1)[0].trimEnd();
+  if (/^(?:flowchart|graph)(?:[ \t]+(?:TD|TB|LR|BT|RL)\b.*)?$/.test(first)) {
+    return { source: input, offset: 0 };
+  }
+  const lines = text.split(/\r\n?|\n/);
+  let open, diagram;
+  for (const [i, line] of lines.entries()) {
+    const match = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (!match) continue;
+    const marker = match[1];
+    const info = line.slice(match[0].length);
+    if (open) {
+      if (!marker.startsWith(open.marker) || !/^[ \t]*$/.test(info)) continue;
+      if (open.mermaid) {
+        diagram = { source: lines.slice(open.start, i).join('\n'), offset: open.start };
+      }
+      open = null;
+    } else {
+      if (marker[0] === '`' && info.includes('`')) continue;
+      const mermaid = /^[ \t]*mermaid(?:[ \t]|$)/i.test(info);
+      if (mermaid && diagram) throw new Error('Found multiple Mermaid blocks. Paste one per diagram.');
+      open = { marker, mermaid, start: i + 1 };
+    }
+  }
+  if (open) throw new Error('Close the Markdown code fence opened on line ' + open.start + '.');
+  return diagram ?? { source: input, offset: 0 };
+}
+
+// ZIP exports use the same extraction as the parser to omit surrounding prose.
+export function diagramText(input) {
+  return diagramSource(input).source;
+}
+
+async function readFlow(text) {
+  const { source, offset } = diagramSource(text);
   if (/%%\s*\{/.test(source) || /^\s*---/.test(source)) {
     throw new Error('Remove Mermaid directives and front matter before comparing.');
   }
   // Ignore ordinary comment lines while retaining line breaks for syntax errors.
-  const code = source.replace(/\r\n?/g, '\n').replace(/^[ \t]*%%.*$/gm, '');
-  if (!/^\s*(?:flowchart|graph)(?=\s|;|$)/.test(code)) {
-    throw new Error('Start with “flowchart LR” or “graph TD”. Only flowcharts are supported.');
+  const code = source.replace(/\r\n?/g, '\n').replace(comments, '');
+  if (!header.test(code)) {
+    throw new Error('Start with “flowchart LR” or “graph TD”, or paste a Markdown block labeled mermaid.');
   }
   if (/(?:^|;)\s*click\b/im.test(code)) throw new Error('Remove click actions before comparing.');
   if (/(?:^|;)\s*subgraph\b/im.test(code)) throw new Error(subgraphs);
@@ -82,7 +125,9 @@ async function readFlow(source) {
   } catch (error) {
     if (error.message?.startsWith('Edge limit exceeded')) throw new Error(edgeLimit);
     const line = error.hash?.loc?.first_line;
-    const at = Number.isInteger(line) && line > 0 ? ' near line ' + line : '';
+    // Mermaid trims away leading blank lines, including stripped comments.
+    const leading = code.match(/^\s*/)[0].split('\n').length - 1;
+    const at = Number.isInteger(line) && line > 0 ? ' near line ' + (offset + leading + line) : '';
     throw new Error('Invalid Mermaid syntax' + at + '. Check brackets, quotes and arrows.');
   }
   if (db.getSubGraphs().length) throw new Error(subgraphs);

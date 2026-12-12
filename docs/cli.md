@@ -27,7 +27,7 @@ Diagnostics go to stderr. Run `node src/cli.js --help` for usage.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | Report generated. Without the flag this includes all valid comparisons. With the flag, no previously required step was lost. |
+| 0 | Report generated. Without the flag this includes all valid comparisons. With the flag, the selected step did not regress. |
 | 1 | With `--fail-on-regression`, every route in the original diagram needed the step and the proposed diagram no longer meets that condition. A new bypass, a missing endpoint or a disconnected destination can cause this. |
 | 2 | Invalid arguments, unreadable input, unsupported diagram, invalid UTF-8 or a parse failure. |
 
@@ -36,8 +36,16 @@ sure the original diagram actually requires the selected step. If a selected
 ID is absent, the report lists it. The checker uses directed connectivity only.
 Arrow labels and branch conditions have no effect on reachability.
 
-Each file should contain one plain Mermaid `flowchart` or `graph` without
-Markdown fences. Each diagram allows up to 24,000 UTF-16 code units, 100
+The report lists all newly skippable intermediate node IDs for the endpoint
+pair, even if the selected step is still required. Only the selected step
+controls the exit code. Both endpoints must be connected in each version for
+the list to appear.
+
+Each input can be a plain Mermaid `flowchart` or `graph`, or a Markdown file
+with one top-level fenced `mermaid` block (backticks or tildes). To compare
+two READMEs, replace the example paths with the two `.md` files. If your file
+has several Mermaid blocks, extract one per side first.
+Each file allows up to 24,000 UTF-16 code units including prose, 100
 nodes and 200 directed arrows. A two-way link counts twice. Remove subgraphs,
 click actions, image nodes, HTML labels, configuration directives and
 undirected links before running the comparison.

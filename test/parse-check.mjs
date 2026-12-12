@@ -1,4 +1,4 @@
-import { parseFlow } from '../src/parse.js';
+import { diagramText, parseFlow } from '../src/parse.js';
 
 // Browser integration checks for the exact bundled Mermaid and DOM parser.
 export async function checkParser() {
@@ -24,6 +24,12 @@ export async function checkParser() {
   check(first.edges[0].label === 'ready' && first.edges[1].to === 'C', 'edge labels');
   check(second.nodes.length === 2 && second.nodes[0].id === 'X', 'separate graph snapshots');
   check(second.nodes[1].shape === 'rect' && second.nodes[1].label === 'Y', 'implicit rectangle');
+  const doc = ['# Order', '````md', '```mermaid', 'graph LR; C --> D', '```', '````',
+    '~~~mermaid', graph, '~~~', 'Draft notes'].join('\n');
+  check(JSON.stringify(await parseFlow(doc)) === JSON.stringify(first), 'Markdown graph');
+  check(diagramText(doc) === graph.replaceAll('\r\n', '\n'), 'omit Markdown prose on export');
+  await rejects(doc + '\n' + doc, /multiple Mermaid/);
+  await rejects('````mermaid\n' + graph + '\n```', /fence opened/);
   const multi = await parseFlow('graph TB; A --> B & C; A --> B; C <--> D; D -.-> A; A ==> A');
   check(multi.edges.length === 7, 'parallel, self, dotted, thick and two-way arrows');
   check(multi.edges.some(e => e.from === 'D' && e.to === 'C'), 'reverse arrow');
