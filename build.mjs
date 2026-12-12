@@ -62,5 +62,7 @@ if (process.argv[1]?.endsWith('/build.mjs')) {
     .replace('%%APP%%', () => code);
   await mkdir('dist', {recursive: true});
   await writeFile('dist/index.html', output);
+  const { buildGuides } = await import('./scripts/guides.mjs');
+  await buildGuides();
   console.log('Offline HTML:', Buffer.byteLength(output), 'bytes');
 }

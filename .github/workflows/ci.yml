@@ -15,6 +15,12 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node test/browser.mjs
+      - run: node test/guide-browser.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guide-previews
+          path: .tmp/guides/*.png
+          retention-days: 5
       - uses: actions/upload-artifact@v4
         with:
           name: routediff-offline
