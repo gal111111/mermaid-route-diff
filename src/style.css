@@ -140,7 +140,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 var(--mono);max-he
 }
 @media(max-width:390px){.review .bare .icon{display:none}.brand{font-size:16px}.github{font-size:11px}.legend{gap:8px}.selectors select{font-size:12px}.legend span{gap:3px}.review .top{padding-inline:6px}.seg button{padding-inline:6px}}
 li b{flex-shrink:0;white-space:nowrap}
+@media(min-width:366px) and (max-width:440px),(min-width:761px) and (max-width:910px){
+  .selectors{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.95fr)}
+  .selectors>span{display:none}
+  .selectors select{padding-inline:6px 2px;font-size:12px}
+}
 @media(max-width:365px){
+  .selectors{grid-template-columns:minmax(0,1fr)}
+  .selectors label{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:center}
+  .selectors label span{margin:0}
   .github .icon{display:none}.bar .bare{padding:4px}.github{padding-inline:7px;margin-left:2px}
   .legend{gap:7px;font-size:10px}.legend span:before{width:9px}
   .review .top{flex-wrap:wrap}.review .top .end{gap:0}

@@ -102,7 +102,7 @@ const samples = [
   ],selection:['A','B','C']},
   {key:'fixed',title:['Order · fixed','订单修复后'],sources:[beforeSource, fixedSource],selection:['order','review','ship']},
   {key:'shortcut',title:['One new arrow','新增一条直连'],sources:[beforeSource, shortcutSource],selection:['order','review','ship']},
-  {key:'markdown',title:['Markdown pages','多图文档'],sources:[ordersBefore,ordersAfter],blocks:[2,1],selection:['order','review','ship']},
+  {key:'markdown',title:['Markdown','多图文档'],sources:[ordersBefore,ordersAfter],blocks:[2,1],selection:['order','review','ship']},
 ];
 const exampleUrl = 'https://gal111111.github.io/mermaid-route-diff/';
 const sampleLabels = {
@@ -152,6 +152,7 @@ function updatePicker(i, wanted) {
 }
 
 function translate(blocks=readBlocks()) {
+  $('toast').hidden = true;
   document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
   $('lang').textContent = lang === 'en' ? '中文' : 'English';
   for (const el of all('[data-t]')) el.textContent = t(el.dataset.t);
@@ -178,6 +179,7 @@ function translate(blocks=readBlocks()) {
 
 function reset(reason) {
   state = null;
+  $('toast').hidden = true;
   notice = reason;
   $('notice').hidden = false;
   $('notice').textContent = t(reason);

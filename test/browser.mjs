@@ -175,6 +175,7 @@ try {
     assert.deepEqual(await picked(),['2','1']);
     assert.match(await shown('#block0 option:checked'), /Order fulfillment · L13/);
     assert.match(await shown('#verdict'),/New bypass/);
+    assert.ok(await page.locator('#toast').isHidden());
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.evaluate(()=>scrollTo(0,0));
     await page.screenshot({path:output+'/markdown-'+width+'.png',fullPage:true});
@@ -213,6 +214,15 @@ try {
     assert.ok(await page.locator('#share').isDisabled());
     await page.selectOption('#block0','2');
     await page.selectOption('#block1','1');
+    await wait();
+    assert.equal(await shown('#count'),'0');
+    await click('#load0');
+    await page.locator('#picker').setInputFiles({name:'store.md',mimeType:'text/markdown',
+      buffer:Buffer.from(text+'\n## Notes')});
+    await page.waitForFunction(()=>document.querySelector('#block0').value==='');
+    assert.deepEqual(await picked(),['','1']);
+    assert.ok(await page.locator('#md').isDisabled());
+    await page.selectOption('#block0','2');
     await wait();
     assert.equal(await shown('#count'),'0');
     assert.deepEqual(errors,[]);
