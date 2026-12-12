@@ -41,6 +41,8 @@ In the original diagram, every order that reaches **Ship** goes through **Review
 
 Build and Tests each lose access to Staging and Production. Both can now reach Archive. **Route impact** checks all 30 ordered pairs across the six shared IDs and finds four losses and two gains. Pick any changed pair to highlight a shortest path in the revision where it exists. Download **JSON** for every changed pair.
 
+[![RouteDiff highlights the old path from Build to Production, with four disconnected pairs and two new connections.](docs/impact-en.png)](https://gal111111.github.io/mermaid-route-diff/#impact-en)
+
 Use **Required step** as well if a shortcut would matter. A path to Ship can still exist when a new route skips Review. Deleted endpoints are outside the shared set.
 
 ## Compare your own diagrams
