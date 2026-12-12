@@ -24,6 +24,11 @@ jobs:
       - run: node test/browser.mjs
       - uses: actions/upload-artifact@v4
         with:
+          name: impact-previews
+          path: .tmp/browser/impact-*.png
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
           name: markdown-previews
           path: .tmp/browser/markdown-*.png
           retention-days: 5
@@ -81,3 +86,24 @@ jobs:
         env:
           RESULT: ${{ steps.markdown.outputs.regression }}
         run: test "$RESULT" = true
+      - uses: ./
+        id: impact
+        with:
+          before: examples/impact-before.mmd
+          after: examples/impact-after.mmd
+          impact: 'true'
+      - name: Detect lost routes across nested groups
+        env:
+          RESULT: ${{ steps.impact.outputs.regression }}
+        run: test "$RESULT" = true
+      - uses: ./
+        id: unchanged
+        with:
+          before: examples/impact-before.mmd
+          after: examples/impact-before.mmd
+          impact: 'true'
+          fail-on-regression: 'true'
+      - name: Keep reachable routes passing
+        env:
+          RESULT: ${{ steps.unchanged.outputs.regression }}
+        run: test "$RESULT" = false

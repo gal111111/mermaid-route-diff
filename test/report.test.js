@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compare, checkRoute } from '../src/compare.js';
-import { report, changes } from '../src/report.js';
+import { report, changes, impactReport } from '../src/report.js';
+import { routeImpact } from '../src/impact.js';
 
 const node = (id, label, shape = 'rect') => ({ id, label, shape });
 const edge = (from, to, label = '') => ({ from, to, label });
@@ -11,6 +12,37 @@ const before = {
 };
 const bypass = { ...before, edges: [...before.edges, edge('A', 'C', 'Express')] };
 const disconnected = { ...before, edges: [] };
+
+test('impact review preserves block numbers, source paths and language', () => {
+  const impact = routeImpact(before,disconnected);
+  const md = impactReport({before,after:disconnected,impact,blocks:[3,2],lang:'zh'});
+  assert.match(md,/修改前 · 代码块 3 → 修改后 · 代码块 2/);
+  assert.match(md,/不再可达 \(3\)/);
+  assert.match(md,/Order \(A\) → Review \(B\) → Ship \(C\)/);
+  assert.match(md,/新增可达 \(0\)/);
+});
+
+test('impact report escapes labels, caps paths and keeps full counts', () => {
+  const nodes = Array.from({length:9},(_,i)=>node(String(i),'@team\n# headline'));
+  const left = {nodes,edges:nodes.slice(1).map((n,i)=>edge(String(i),n.id))};
+  const right = {nodes,edges:[]};
+  const impact = routeImpact(left,right);
+  const md = impactReport({before:left,after:right,impact});
+  assert.equal(impact.lost.length,36);
+  assert.match(md,/No longer reachable \(36\)/);
+  assert.match(md,/Additional changes omitted · 16/);
+  assert.doesNotMatch(md,/@team|\n# headline/);
+  nodes[0].label='x'.repeat(20_000);
+  const long = impactReport({before:left,after:right,impact});
+  assert.ok(long.length < 60_000);
+  assert.match(long,/Additional changes omitted · 35/);
+});
+
+test('impact distinguishes no common endpoints from no route changes', () => {
+  const after = {nodes:[node('X','Other')],edges:[]};
+  assert.match(impactReport({before,after,impact:routeImpact(before,after)}),/No comparable pairs/);
+  assert.doesNotMatch(impactReport({before,after:before,impact:routeImpact(before,before)}),/No comparable pairs/);
+});
 
 function review(a, b, lang = 'en', selection = ['A', 'B', 'C']) {
   return {

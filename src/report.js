@@ -1,4 +1,5 @@
 import { lostRequirements } from './required.js';
+import { routePath } from './impact.js';
 
 const copy = {
   en: {
@@ -107,6 +108,50 @@ function routeSummary(graph, check, t) {
   return pieces.join(' ');
 }
 
+function blockIds(blocks, lang, t) {
+  // Identify the chosen pair without exporting filenames or section titles.
+  return blocks.map((n, i) => Number.isInteger(n)
+    ? (i ? t.after : t.before) + (lang === 'zh' ? ' · 代码块 ' : ' · Mermaid block ') + n
+    : '').filter(Boolean).join(' → ');
+}
+
+/** Bound the display, never the number of endpoint pairs checked. */
+export function impactReport({ before, after, impact, blocks = [], lang = 'en' }) {
+  const t = copy[lang] ?? copy.en;
+  const zh = lang === 'zh';
+  const pair = blockIds(blocks, lang, t);
+  const lines = [
+    zh ? '## Mermaid 全图可达性' : '## Mermaid route impact', '',
+    ...(pair ? [pair, ''] : []),
+    zh ? '仅比较两个版本共有的不同起终点。每项展示一条最短路线。'
+       : 'Only distinct endpoints shared by both versions are compared. Each entry shows one shortest path.', '',
+  ];
+  const ids = new Set(before.nodes.map(n=>n.id));
+  if (after.nodes.filter(n=>ids.has(n.id)).length < 2) {
+    lines.push(zh ? '**共有节点不足两个，无法比较。**' : '**No comparable pairs. Fewer than two shared nodes.**', '');
+  }
+  for (const [pairs, graph, heading, version] of [
+    [impact.lost, before, zh ? '不再可达' : 'No longer reachable', t.before],
+    [impact.gained, after, zh ? '新增可达' : 'Newly reachable', t.after],
+  ]) {
+    lines.push('### ' + heading + ' (' + pairs.length + ')', '');
+    const name = names(graph);
+    let shown = 0, budget = 28_000;
+    for (const { from, to } of pairs.slice(0, 20)) {
+      const path = routePath(graph, from, to).map(name).join(' → ');
+      const endpoints = '- ' + code(from) + ' → ' + code(to);
+      const detail = ' · ' + version + ' ' + code(path);
+      if (endpoints.length + detail.length > budget) break;
+      lines.push(endpoints + detail);
+      budget -= endpoints.length + detail.length + 1;
+      shown++;
+    }
+    if (pairs.length > shown) lines.push('- ' + t.more + ' · ' + (pairs.length - shown));
+    if (pairs.length) lines.push('');
+  }
+  return [...lines, '> ' + t.note].join('\n');
+}
+
 /** A standalone PR comment. Use only fixed strings outside of code spans. */
 export function report({ before, after, diff, selection, checks, blocks = [], lang = 'en' }) {
   const t = copy[lang] ?? copy.en;
@@ -114,10 +159,7 @@ export function report({ before, after, diff, selection, checks, blocks = [], la
   const [previous, next] = checks;
   const lost = lostRequirements(before, after, start, end);
   const rows = changes({ before, after, diff, lang });
-  // Identify the chosen pair without exporting filenames or section titles.
-  const pair = blocks.map((n, i) => Number.isInteger(n)
-    ? (i ? t.after : t.before) + (lang === 'zh' ? ' · 代码块 ' : ' · Mermaid block ') + n
-    : '').filter(Boolean).join(' → ');
+  const pair = blockIds(blocks, lang, t);
   const lines = [
     '## ' + t.title, '',
     '**' + verdict(previous.status, next.status, t) + '**', '',

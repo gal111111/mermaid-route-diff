@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%HASH%%'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Compare Mermaid flowcharts from Markdown or .mmd files. See which required steps can now be skipped and trace the shortest bypass. Works offline.">
+<meta name="description" content="Compare Mermaid flowcharts from Markdown or .mmd files. Find broken routes, newly reachable destinations and steps a new path skips. Works offline.">
 <meta property="og:title" content="RouteDiff · Which steps can your Mermaid flowchart skip?">
 <meta property="og:description" content="Try adding an express lane to an order diagram. See the path around Review and test a one-line fix.">
 <meta property="og:type" content="website">
@@ -62,13 +62,18 @@
           <div id="notice" role="status" hidden></div>
           <div class="zooms"><button id="minus" data-icon="minus"></button><button id="fit">100%</button><button id="plus" data-icon="plus"></button></div>
         </div>
-        <div class="legend"><span class="added" data-t="added"></span><span class="removed" data-t="removed"></span><span class="changed" data-t="changed"></span><span class="bypass" data-t="bypass"></span></div>
+        <div class="legend"><span class="added" data-t="added"></span><span class="removed" data-t="removed"></span><span class="changed" data-t="changed"></span><span id="routeLegend" class="bypass" data-t="bypass"></span></div>
       </section>
       <section class="panel rule">
         <div class="row checkTitle">
-          <h2 data-t="check" data-icon="route"></h2>
+          <div class="seg">
+            <button id="stepMode" aria-pressed="true" aria-controls="stepPanel" data-t="check"></button>
+            <button id="impactMode" aria-pressed="false" aria-controls="impactPanel"><span data-t="impact"></span><b id="impactCount"></b></button>
+          </div>
           <button id="fix" class="soft" hidden></button>
+          <button id="impactJSON" class="bare" data-icon="download" hidden>JSON</button>
         </div>
+        <div id="stepPanel">
         <div class="selectors">
           <label><span data-t="from"></span><select id="from"></select></label><span>→</span>
           <label><span data-t="via"></span><select id="via"></select></label><span>→</span>
@@ -80,6 +85,19 @@
           </div>
         </div>
         <div id="lost" hidden></div>
+        </div>
+        <div id="impactPanel" hidden>
+          <div class="impactFilters">
+            <button id="lostPairs" class="removed"><span data-t="lostPairs"></span><b></b></button>
+            <button id="gainedPairs" class="added"><span data-t="gainedPairs"></span><b></b></button>
+          </div>
+          <div class="selectors" id="impactPick">
+            <label><span data-t="from"></span><select id="impactFrom"></select></label><span>→</span>
+            <label><span data-t="to"></span><select id="impactTo"></select></label>
+          </div>
+          <div id="impactPath" aria-live="polite"></div>
+          <div id="impactScope" class="hint"></div>
+        </div>
         <div class="hint" data-t="note"></div>
       </section>
     </div>

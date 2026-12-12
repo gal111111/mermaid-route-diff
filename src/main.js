@@ -1,7 +1,8 @@
 import { zipSync, strToU8 } from 'fflate';
 import { parseFlow, diagramText, listDiagrams } from './parse.js';
 import { compare, checkRoute } from './compare.js';
-import { report, changes } from './report.js';
+import { report, changes, impactReport } from './report.js';
+import { routeImpact, routePath } from './impact.js';
 import { diagram } from './diagram.js';
 import beforeSource from '../examples/before.mmd';
 import afterSource from '../examples/after.mmd';
@@ -9,6 +10,8 @@ import fixedSource from '../examples/fixed.mmd';
 import shortcutSource from '../examples/shortcut.mmd';
 import ordersBefore from '../examples/orders-before.md';
 import ordersAfter from '../examples/orders-after.md';
+import impactBefore from '../examples/impact-before.mmd';
+import impactAfter from '../examples/impact-after.mmd';
 import { lostRequirements } from './required.js';
 
 const $ = id => document.getElementById(id);
@@ -23,7 +26,7 @@ const translations = {
   allLost: ['Newly skippable steps', '现在可以跳过的步骤'],
   private: ['Runs locally', '本地运行'], help: ['Guide', '指南'], star: ['Star on GitHub', 'GitHub 加星'],
   title: ['Compare Mermaid flowcharts', '对比 Mermaid 流程图'],
-  sub: ['See which steps a new route skips. Paste Mermaid or Markdown to compare.', '粘贴 Mermaid 或 Markdown，找出新路线绕过的所有必经步骤。'],
+  sub: ['Find broken routes and skipped steps. Paste Mermaid or Markdown to compare.', '粘贴 Mermaid 或 Markdown，找出中断的路线和被跳过的必经步骤。'],
   example: ['Example', '示例'], source: ['Mermaid source', 'Mermaid 源码'], swap: ['Swap', '交换'],
   before: ['Before', '修改前'], after: ['After', '修改后'], open: ['Open file', '打开文件'],
   beforeBlock: ['Diagram before', '修改前的流程图'], afterBlock: ['Diagram after', '修改后的流程图'],
@@ -31,7 +34,12 @@ const translations = {
   pickBlock: ['Choose a diagram in each file with multiple Mermaid blocks.', '文档中有多个 Mermaid 代码块，请选择要对比的流程图。'],
   run: ['Compare diagrams', '对比流程图'], diff: ['Overlay', '叠加对比'], added: ['Added', '新增'],
   removed: ['Removed', '删除'], changed: ['Changed', '修改'], bypass: ['Bypass path', '绕行路径'],
-  check: ['Required step check', '必经步骤检查'], from: ['Start', '起点'], via: ['Required step', '必经步骤'],
+  check: ['Required step', '必经步骤'], from: ['Start', '起点'], via: ['Required step', '必经步骤'],
+  impact: ['Route impact','全图可达性'], lostPairs: ['No longer reachable','不再可达'],
+  gainedPairs: ['Newly reachable','新增可达'], witness: ['Selected path','选中路线'],
+  impactJSON: ['Download all changed endpoint pairs as JSON','下载全部可达性变化的 JSON 文件'],
+  noImpact: ['All shared endpoints have the same reachability. Check Required step to detect shortcuts.', '共有节点之间的可达性没有变化。可切换到「必经步骤」检查是否出现绕行。'],
+  noPairs: ['Fewer than two shared node IDs. Keep IDs stable to compare routes.', '两个版本共有的节点 ID 不足两个。请保持节点 ID 一致。'],
   to: ['Destination', '终点'], note: ['Checks arrow direction only. Conditions on arrows are not evaluated.', '只检查箭头方向，不判断连线上的条件是否成立。'],
   list: ['Changes', '变更'], links: ['All connections', '全部连线'], copy: ['Copy PR review', '复制审查报告'],
   footer: ['Built with Mermaid · Files and diagrams stay on this device.', '基于 Mermaid 构建 · 图表与文件只在本机处理。'],
@@ -54,8 +62,8 @@ const translations = {
   saveSvg: ['Download the visible SVG', '下载当前 SVG'],
   saveZip: ['Download both diagrams, SVG and report', '下载两份源码、SVG 和报告'],
   minus: ['Zoom out', '缩小'], plus: ['Zoom in', '放大'], fit: ['Fit to view', '适应画面'],
-  starting: ['Paste one Mermaid flowchart per side, or open two UTF-8 files. For Markdown with multiple diagrams, select a top-level Mermaid block by section and line on each side. Click Compare diagrams or use Ctrl / ⌘ + Enter. Keep IDs stable across edits. Try a fix redirects Express through Review. Copy demo link shares the built-in example with its default selections only.\n\nChoose a start, a required step and a destination. Purple highlights a shortest bypass. The overlay combines added and removed arrows. Only arrows present in each individual version are used to check its routes.\n\nUse directed arrows such as --> or <-->. Each selected graph accepts 100 nodes and 200 arrows. Each file is limited to 24,000 UTF-16 units including Markdown. Omit subgraphs, HTML, click actions and configuration. Layout, styling and arrow line weights are ignored. Long labels are abbreviated on the map. See All connections for complete names and directions.\n\nZIP includes both diagram sources without surrounding Markdown, the visible diagram and the Markdown report. Review the contents before sharing.',
-  '粘贴两份 Mermaid 流程图，或打开两个 UTF-8 文件。如果 Markdown 有多张图，按章节和行号分别选择顶层 Mermaid 代码块。点击“对比流程图”或按 Ctrl / ⌘ + Enter。同一节点在两个版本中应使用相同 ID。点击“试试修复”，让加急订单也经过审核。复制示例链接只会分享内置示例及默认选项。\n\n选择起点、必经步骤和终点。紫色高亮一条最短绕行路径。叠加图同时展示新增和删除的连线，路径判断只使用各自版本中实际存在的箭头。\n\n请使用 --> 或 <--> 等有向箭头。每张选中的图最多 100 个节点、200 条有向边。每份文件含 Markdown 全文最多 24,000 个 UTF-16 单元。请移除子图、HTML、点击动作和配置指令。比较时忽略布局、样式与箭头线宽。图中的长标签会缩短，“全部连线”可查看完整名称和方向。\n\nZIP 包含两份流程图源码（不含代码块外的文字）、当前 SVG 和 Markdown 报告，请核对后再分享。'],
+  starting: ['Paste one Mermaid flowchart per side, or open two UTF-8 files. For Markdown with multiple diagrams, select a top-level Mermaid block by section and line on each side. Click Compare diagrams or use Ctrl / ⌘ + Enter. Keep IDs stable across edits. Try a fix redirects Express through Review. Copy demo link shares the built-in example with its default selections only.\n\nChoose a start, a required step and a destination. Purple highlights a shortest bypass. The overlay combines added and removed arrows. Only arrows present in each individual version are used to check its routes.\n\nRoute impact checks every ordered pair of shared node IDs. Choose a changed pair to highlight a shortest path. Select JSON for all changed pairs or copy a review with up to 20 examples per category. A shortcut can preserve connectivity while skipping a required step. Check both modes.\n\nUse directed arrows such as --> or <-->. Each selected graph accepts 100 nodes and 200 arrows. Each file is limited to 24,000 UTF-16 units including Markdown. Nested subgraphs are flattened. Connect arrows to individual nodes. Omit HTML, click actions and configuration. Layout, styling and arrow line weights are ignored. Long labels are abbreviated on the map. See All connections for complete names and directions.\n\nZIP includes both diagram sources without surrounding Markdown, the visible diagram and the Markdown report. Review the contents before sharing.',
+  '粘贴两份 Mermaid 流程图，或打开两个 UTF-8 文件。如果 Markdown 有多张图，按章节和行号分别选择顶层 Mermaid 代码块。点击“对比流程图”或按 Ctrl / ⌘ + Enter。同一节点在两个版本中应使用相同 ID。点击“试试修复”，让加急订单也经过审核。复制示例链接只会分享内置示例及默认选项。\n\n选择起点、必经步骤和终点。紫色高亮一条最短绕行路径。叠加图同时展示新增和删除的连线，路径判断只使用各自版本中实际存在的箭头。\n\n「全图可达性」检查两版共有节点之间的所有起终点组合。选择一对节点可查看一条最短路线。JSON 包含全部可达性变化，审查报告每类最多展示 20 项。捷径可能保留可达性但绕过必经步骤，建议两种模式都检查。\n\n请使用 --> 或 <--> 等有向箭头。每张选中的图最多 100 个节点、200 条有向边。每份文件含 Markdown 全文最多 24,000 个 UTF-16 单元。嵌套子图按扁平结构处理，请把箭头连到具体节点。请移除 HTML、点击动作和配置指令。比较时忽略布局、样式与箭头线宽。图中的长标签会缩短，“全部连线”可查看完整名称和方向。\n\nZIP 包含两份流程图源码（不含代码块外的文字）、当前 SVG 和 Markdown 报告，请核对后再分享。'],
 };
 
 const paths = {
@@ -103,6 +111,7 @@ const samples = [
   {key:'fixed',title:['Order · fixed','订单修复后'],sources:[beforeSource, fixedSource],selection:['order','review','ship']},
   {key:'shortcut',title:['One new arrow','新增一条直连'],sources:[beforeSource, shortcutSource],selection:['order','review','ship']},
   {key:'markdown',title:['Markdown','多图文档'],sources:[ordersBefore,ordersAfter],blocks:[2,1],selection:['order','review','ship']},
+  {key:'impact',title:['Broken routes','路线中断'],sources:[impactBefore,impactAfter],selection:['build','test','live']},
 ];
 const exampleUrl = 'https://gal111111.github.io/mermaid-route-diff/';
 const sampleLabels = {
@@ -111,6 +120,7 @@ const sampleLabels = {
   'Pull request':'合并请求', 'CI tests':'自动化测试', Tests:'测试', Deploy:'部署',
   Plan:'计划', Draft:'起草', Publish:'发布',
   'Return request':'申请退货', Refund:'退款',
+  Pipeline:'发布流水线', Checks:'检查', Build:'构建', Staging:'预发布', Production:'生产环境', Logs:'日志', Archive:'归档',
 };
 function sampleSource(source) {
   if (lang !== 'zh') return source;
@@ -120,6 +130,7 @@ function sampleSource(source) {
 }
 let lang = navigator.language.startsWith('zh') ? 'zh' : 'en';
 let mode = 'diff', tab = 'changes', sample = 0, state = null, revision = 0, zoom = 1;
+let impactMode = false;
 let notice = '', toastTimer, fileTarget, previousSelection;
 const t = key => translations[key][Number(lang === 'zh')];
 const mobile = matchMedia('(max-width: 760px)');
@@ -160,7 +171,7 @@ function translate(blocks=readBlocks()) {
     el.querySelector('svg')?.remove();
     el.prepend(icon(el.dataset.icon));
   }
-  for (const [id,key] of Object.entries({minus:'minus',plus:'plus',fit:'fit',svg:'saveSvg',bundle:'saveZip',help:'help'})) {
+  for (const [id,key] of Object.entries({minus:'minus',plus:'plus',fit:'fit',svg:'saveSvg',bundle:'saveZip',help:'help',impactJSON:'impactJSON'})) {
     $(id).title = t(key);
     $(id).setAttribute('aria-label', t(key));
   }
@@ -186,6 +197,11 @@ function reset(reason) {
   $('map').replaceChildren();
   $('rows').replaceChildren();
   $('count').textContent = '–';
+  $('impactCount').textContent = '';
+  $('impactPanel').hidden = $('impactJSON').hidden = true;
+  $('stepPanel').hidden = impactMode;
+  $('stepMode').disabled = $('impactMode').disabled = true;
+  for (const id of ['impactFrom','impactTo','impactPath','impactScope']) $(id).replaceChildren();
   $('verdict').hidden = true;
   $('lost').hidden = $('fix').hidden = true;
   $('share').disabled = true;
@@ -206,7 +222,7 @@ function modified() {
   reset(missingBlock() ? 'pickBlock' : 'dirty');
 }
 
-async function run(wanted) {
+async function run(wanted, pair) {
   const seq = ++revision;
   const missing = missingBlock();
   if (missing) {
@@ -230,7 +246,8 @@ async function run(wanted) {
     return;
   }
   const [before,after] = results.map(r=>r.value);
-  state = {before,after,lang,blocks,texts:texts.map((text,i)=>diagramText(text, blocks[i])),diff:compare(before,after)};
+  state = {before,after,lang,blocks,pair,texts:texts.map((text,i)=>diagramText(text, blocks[i])),
+    diff:compare(before,after),impact:routeImpact(before,after)};
   fillSelectors(wanted);
   $('notice').hidden = true;
   $('verdict').hidden = false;
@@ -323,11 +340,86 @@ function refresh() {
     $('lost').append(b);
   }
   $('share').disabled = sample < 0;
-  $('fix').hidden = ![0,4].includes(sample);
+  $('fix').hidden = impactMode || ![0,4].includes(sample);
   $('fix').textContent = t(sample===4?'undoFix':'tryFix');
+  $('impactMode').disabled = $('stepMode').disabled = false;
+  $('impactMode').setAttribute('aria-pressed',String(impactMode));
+  $('stepMode').setAttribute('aria-pressed',String(!impactMode));
+  $('stepPanel').hidden = impactMode;
+  $('impactPanel').hidden = $('impactJSON').hidden = !impactMode;
+  $('routeLegend').textContent = t(impactMode?'witness':'bypass');
+  $('impactCount').textContent = state.impact.gained.length + state.impact.lost.length;
+  if (impactMode) showImpact(state.pair);
+  else state.trace = null;
   showRows();
   draw();
 }
+
+// Keep both lists bounded by node count, even with 9,900 changed pairs.
+function showImpact(wanted = {}) {
+  const {impact,before,after} = state;
+  const kind = impact[wanted.kind]?.length ? wanted.kind : impact.lost.length ? 'lost' : 'gained';
+  const pairs = impact[kind];
+  const version = kind==='lost' ? 'before' : 'after';
+  const graph = state[version];
+  const ids = new Set(before.nodes.map(n=>n.id));
+  const shared = after.nodes.filter(n=>ids.has(n.id)).length;
+  const total = shared * (shared-1);
+  $('impactScope').textContent = lang==='zh' ? '共检查 '+total+' 对起终点，仅比较两版共有的节点 ID。'
+    : total+' ordered pairs checked across '+shared+' shared node IDs.';
+  for (const key of ['lost','gained']) {
+    const button = $(key+'Pairs');
+    button.querySelector('b').textContent = impact[key].length;
+    button.disabled = !impact[key].length;
+    button.setAttribute('aria-pressed', String(key===kind && !!pairs.length));
+  }
+  $('impactPick').hidden = !pairs.length;
+  const summary = $('impactPath');
+  if (!pairs.length) {
+    state.trace = {version, path:[]};
+    summary.textContent = t(total ? 'noImpact' : 'noPairs');
+    return;
+  }
+  function choose(id, values, preferred) {
+    const select = $(id);
+    const options = [...new Set(values)].map(value=>{
+      const label = display(graph,value);
+      const duplicate = graph.nodes.some(n=>n.id!==value && n.label===label);
+      const option = new Option(duplicate ? label+' · '+value : label,value);
+      option.title = value;
+      return option;
+    });
+    select.replaceChildren(...options);
+    if (values.includes(preferred)) select.value = preferred;
+    return select.value;
+  }
+  const from = choose('impactFrom',pairs.map(p=>p.from),wanted.from);
+  const to = choose('impactTo',pairs.filter(p=>p.from===from).map(p=>p.to),wanted.to);
+  state.pair = {kind, from, to};
+  const path = routePath(graph,from,to);
+  state.trace = {version, path};
+  const heading = document.createElement('b');
+  heading.textContent = t(version)+(lang==='zh'?' · 最短路线':' · Shortest path');
+  summary.replaceChildren(heading,path.map(id=>display(graph,id)).join(' → '));
+}
+
+for (const id of ['impactMode','stepMode']) $(id).onclick=()=>{
+  if (!state) return;
+  impactMode = id==='impactMode';
+  mode = 'diff';
+  zoom = 1;
+  refresh();
+};
+function selectPair(pair) {
+  showImpact(pair);
+  mode = 'diff';
+  zoom = 1;
+  draw();
+}
+for (const kind of ['lost','gained']) $(kind+'Pairs').onclick=()=>selectPair({kind});
+for (const id of ['impactFrom','impactTo']) $(id).onchange=()=>selectPair({
+  kind:state.pair.kind, from:$('impactFrom').value, to:$('impactTo').value,
+});
 
 function showRows() {
   if (!state) return;
@@ -404,10 +496,12 @@ function toast(message) {
 }
 
 $('svg').onclick = ()=>save('route-diff.svg',svgText(),'image/svg+xml');
-$('md').onclick = ()=>save('route-review.md',report(state),'text/markdown');
+const reviewText = ()=>impactMode ? impactReport(state) : report(state);
+$('md').onclick = ()=>save('route-review.md',reviewText(),'text/markdown');
+$('impactJSON').onclick = ()=>save('route-impact.json',JSON.stringify(state.impact,null,2),'application/json');
 $('bundle').onclick = ()=>save('route-review.zip',zipSync({
   'before.mmd':strToU8(state.texts[0]),'after.mmd':strToU8(state.texts[1]),
-  'review.md':strToU8(report(state)),'diagram.svg':strToU8(svgText()),
+  'review.md':strToU8(reviewText()),'diagram.svg':strToU8(svgText()),
 }),'application/zip');
 async function copyText(text, action, success) {
   try {
@@ -421,7 +515,7 @@ async function copyText(text, action, success) {
     window.getSelection().addRange(range);
   }
 }
-$('copy').onclick = ()=>copyText(report(state),'copy','copied');
+$('copy').onclick = ()=>copyText(reviewText(),'copy','copied');
 // Only static example identifiers are shared. Never serialize source or page URL.
 $('share').onclick = ()=>{
   if (sample >= 0) copyText(exampleUrl+'#'+samples[sample].key+'-'+lang,'share','shared');
@@ -439,14 +533,15 @@ $('credits').onclick = ()=>dialog(t('credits'), $('licenses').content.textConten
 $('close').onclick = ()=>$('dialog').close();
 $('swap').onclick = ()=>{
   const wanted = state?.selection ?? previousSelection;
+  const pair = state?.pair;
   const reversed = readBlocks().reverse();
   [inputs[0].value,inputs[1].value] = [inputs[1].value,inputs[0].value];
   pickers.forEach((_,i)=>updatePicker(i,reversed[i]));
   modified();
-  run(wanted);
+  run(wanted,pair && {...pair,kind:pair.kind==='lost'?'gained':'lost'});
 };
 $('run').onclick = ()=>{
-  run(state?.selection ?? (sample>=0 ? samples[sample].selection : previousSelection)).then(()=>{
+  run(state?.selection ?? (sample>=0 ? samples[sample].selection : previousSelection),state?.pair).then(()=>{
     if (mobile.matches && state) $('viewport').scrollIntoView({block:'center'});
   });
 };
@@ -491,17 +586,24 @@ new ResizeObserver(resize).observe($('viewport'));
 mobile.addEventListener('change',draw);
 function loadExample(i, retainView=false) {
   const wanted = retainView ? state?.selection : undefined;
+  const pair = retainView ? state?.pair : undefined;
   const blocks = retainView ? readBlocks() : samples[i].blocks ?? [];
   sample=i;
   previousSelection=undefined;
   state=null;
   if (!retainView) {
+    impactMode = samples[i].key==='impact';
     mode='diff';
     $('changes').click();
   }
-  samples[i].sources.forEach((s,j)=>inputs[j].value=sampleSource(s.trim()));
+  samples[i].sources.forEach((s,j)=>{
+    const input = inputs[j];
+    input.value = sampleSource(s.trim());
+    input.setSelectionRange(0,0);
+    input.scrollTop = input.scrollLeft = 0;
+  });
   translate(blocks);
-  return run(wanted ?? samples[i].selection);
+  return run(wanted ?? samples[i].selection,pair);
 }
 function replaceEdits() {
   return sample!==-1 || confirm(lang==='zh'?'使用示例替换两个编辑框的内容？':'Replace both edited diagrams with the example?');
