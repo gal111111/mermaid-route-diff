@@ -119,6 +119,62 @@ test('syntax locations refer to the document, and failures do not affect the nex
   assert.equal((await parseFlow(block)).nodes.length, 3);
 });
 
+test('nested grouping preserves real nodes, labels, shapes and directed links across groups', async () => {
+  const nested = [
+    'flowchart LR', 'subgraph shop ["订单处理"]', '  direction TB', '  A[Order]',
+    '  subgraph checks [Screening]', '    B{Review}', '  end', 'end',
+    'subgraph Warehouse team', '  C([Ship])', '  D[Hold]', 'end',
+    'A --> B', 'B -->|OK| C', 'B -->|OK| C', 'B <--> D', 'class shop blue', 'style B fill:#eee',
+  ].join('\n');
+  const flat = [
+    'graph TD', 'A[Order]', 'B{Review}', 'C([Ship])', 'D[Hold]',
+    'A --> B', 'B -->|OK| C', 'B -->|OK| C', 'B <--> D',
+  ].join('\n');
+  const expected = await parseFlow(flat);
+  assert.deepEqual(await parseFlow(nested), expected);
+  const doc = [block, '## Checkout', '~~~mermaid', nested, '~~~'].join('\n');
+  assert.deepEqual(await parseFlow(doc, 2), expected);
+  assert.equal(diagramText(doc, 2), nested);
+});
+
+test('group membership creates no links and only real nodes count toward the limit', async () => {
+  const ids = Array.from({ length: 100 }, (_, i) => 'N' + i).join('; ');
+  const source = 'flowchart LR\nsubgraph Outer\nsubgraph Inner\n' + ids + '\nend\nend';
+  assert.deepEqual(await parseFlow(source), await parseFlow('graph LR; ' + ids));
+  await assert.rejects(parseFlow(source + '\nExtra'), /100 nodes/);
+  await assert.rejects(parseFlow('flowchart LR\nsubgraph Empty\nend'), /at least one node/);
+});
+
+test('group endpoints and node ID collisions are rejected regardless of declaration order', async () => {
+  const group = 'subgraph Outer\nsubgraph Review [Checks]\nA --> B\nend\nend';
+  for (const arrow of ['Outer --> C', 'B --> Review', 'C <--> Review', 'X --> C & Outer', 'Review --> Outer']) {
+    for (const lines of [[group, arrow], [arrow, group]]) {
+      await assert.rejects(parseFlow(['flowchart LR', ...lines].join('\n')), /subgraph ID/);
+    }
+  }
+  for (const lines of [
+    [group, 'Review[Node]'], ['Outer', group], [group.replace('A --> B', 'Review{Step}')],
+    [group, 'style Review fill:#eee'], [group, 'Outer@{ shape: rect }'],
+  ]) {
+    await assert.rejects(parseFlow(['flowchart LR', ...lines].join('\n')), /distinct IDs/);
+  }
+  const standalone = 'graph LR; Outer --> Review';
+  assert.equal((await parseFlow(standalone)).edges.length, 1);
+});
+
+test('invalid or unsupported content still fails inside nested subgraphs', async () => {
+  const wrap = body => ['flowchart TB', 'subgraph Outer', 'subgraph Inner', body, 'end', 'end'].join('\n');
+  for (const [body, error] of [
+    ['A --- B', /directed/], ['A --> B\nclick A callback', /click/],
+    ['A["<b>Review</b>"]', /plain text/], ['%%{init: {}}%%\nA --> B', /directives/],
+    ['A -->', /syntax/], ['A <--> B;'.repeat(101), /200 directed/],
+  ]) {
+    await assert.rejects(parseFlow(wrap(body)), error);
+  }
+  await assert.rejects(parseFlow(wrap('A').replace('Outer', 'Outer [#60;b#62;]')), /plain text/);
+  await assert.rejects(parseFlow(wrap('A').slice(0, -4)), /syntax/);
+});
+
 test('the input limit counts the whole document and the extracted graph keeps parser restrictions', async () => {
   const max = 'x'.repeat(24_000 - block.length - 1) + '\n' + block;
   assert.equal((await parseFlow(max)).edges.length, 2);
@@ -127,7 +183,7 @@ test('the input limit counts the whole document and the extracted graph keeps pa
     ['%%{init: {}}%%\n' + flow, /directives/],
     ['---\ntitle: test\n---\n' + flow, /front matter/],
     [flow + '\nclick A myCallback', /click/],
-    ['flowchart LR\nsubgraph Group\n A --> B\nend', /Subgraphs/],
+    ['flowchart LR\nsubgraph Group\n A --> B\nend\nGroup --> C', /subgraph ID/],
     ['sequenceDiagram\nA->>B: Hi', /flowchart/],
     ['flowchart LR\nA --- B', /directed/],
     ['flowchart LR\nA["<b>A</b>"] --> B', /plain text/],

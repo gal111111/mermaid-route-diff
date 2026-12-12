@@ -4,7 +4,6 @@ const MAX_SOURCE = 24_000;
 const MAX_NODES = 100;
 const MAX_EDGES = 200;
 const edgeLimit = 'Use at most 200 directed arrows. A two-way link counts twice.';
-const subgraphs = 'Subgraphs are not supported. Flatten the flowchart before comparing.';
 
 mermaid.initialize({
   startOnLoad: false,
@@ -139,7 +138,6 @@ async function readFlow(text, number) {
     throw new Error('Start with “flowchart LR” or “graph TD”, or paste a Markdown block labeled mermaid.');
   }
   if (/(?:^|;)\s*click\b/im.test(code)) throw new Error('Remove click actions before comparing.');
-  if (/(?:^|;)\s*subgraph\b/im.test(code)) throw new Error(subgraphs);
   const input = code.replace(/<br\s*\/?>/gi, ' ');
   if (htmlTag.test(input)) throw new Error('Use plain text labels without HTML.');
 
@@ -155,8 +153,26 @@ async function readFlow(text, number) {
     const at = Number.isInteger(line) && line > 0 ? ' near line ' + (firstLine - 1 + leading + line) : '';
     throw new Error('Invalid Mermaid syntax' + at + '. Check brackets, quotes and arrows.');
   }
-  if (db.getSubGraphs().length) throw new Error(subgraphs);
   const vertices = db.getVertices();
+  const links = db.getEdges();
+  // FlowDB already lists the real nodes and links at every nesting depth.
+  // Group membership adds no route, and a link to a group has no single
+  // destination. Check links first because they also create implicit nodes.
+  const groups = new Set();
+  for (const { id, title } of db.getSubGraphs()) {
+    plain(title);
+    groups.add(id);
+  }
+  for (const { start, end } of links) {
+    if (groups.has(start) || groups.has(end)) {
+      throw new Error('Arrows cannot connect to a subgraph ID. Connect specific nodes inside the group.');
+    }
+  }
+  for (const id of groups) {
+    if (vertices.has(id)) {
+      throw new Error('Use distinct IDs for nodes and subgraphs. Remove group styles or metadata that create a node with the same ID.');
+    }
+  }
   if (!vertices.size) throw new Error('Add at least one node to the flowchart.');
   if (vertices.size > MAX_NODES) throw new Error('Use at most 100 nodes per diagram.');
 
@@ -171,7 +187,7 @@ async function readFlow(text, number) {
     };
   });
   const edges = [];
-  for (const edge of db.getEdges()) {
+  for (const edge of links) {
     const twoWay = edge.type === 'double_arrow_point';
     if (edge.stroke === 'invisible' || (!twoWay && edge.type !== 'arrow_point')) {
       throw new Error('Use directed arrows such as -->. Undirected, invisible, circle and cross links are unsupported.');

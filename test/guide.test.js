@@ -47,3 +47,15 @@ for(const lang of ['en','zh']) {
       lang==='zh'?/所有路径都经过所选步骤/:/Every route passes through the selected step/);
   });
 }
+
+for (const lang of ['en','zh']) {
+  test(lang+' impact example matches the published paths and totals',async ()=>{
+    const suffix = lang==='zh'?'.zh':'';
+    const readme=await readFile('README'+suffix+'.md','utf8');
+    const args=['src/cli.js','examples/impact-before.mmd','examples/impact-after.mmd','--impact'];
+    if (lang==='zh') args.push('--lang','zh');
+    assert.ok(readme.split('\n').includes('node '+args.join(' ')));
+    const output=execFileSync(process.execPath,args,{encoding:'utf8'});
+    assert.equal(output,await readFile('docs/impact'+suffix+'.md','utf8'));
+  });
+}

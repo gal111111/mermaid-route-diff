@@ -2,7 +2,7 @@
 
 **加急订单能绕过审核直接发货吗？** 对比两版 Mermaid 流程图，RouteDiff 会列出原本必经、现在可以跳过的步骤，并画出绕过每一步的最短路径。
 
-[**打开中文示例**](https://gal111111.github.io/mermaid-route-diff/#order-zh) · [下载单文件离线版](https://github.com/gal111111/mermaid-route-diff/releases/latest/download/RouteDiff.html) · [接入 GitHub Actions](docs/pull-requests.md) · [English](README.md)
+[**找出中断的路线**](https://gal111111.github.io/mermaid-route-diff/#impact-zh) · [打开订单示例](https://gal111111.github.io/mermaid-route-diff/#order-zh) · [下载单文件离线版](https://github.com/gal111111/mermaid-route-diff/releases/latest/download/RouteDiff.html) · [接入 GitHub Actions](docs/pull-requests.md) · [English](README.md)
 
 [![加急订单绕过审核，修正后重新经过审核。再新增一条直连，审核和打包都能被跳过。点击打开交互示例。](docs/demo-zh.gif)](https://gal111111.github.io/mermaid-route-diff/#order-zh)
 
@@ -32,6 +32,19 @@
 | [退款补件](https://gal111111.github.io/mermaid-route-diff/#refund-zh) | 「原路退款」仍在图里，但从起点已经走不到那里。 |
 | [只改排版](https://gal111111.github.io/mermaid-route-diff/#reorder-zh) | 调整行序和布局方向，节点和连线的变更数仍为零。 |
 
+## 改了一条箭头，影响六对起终点
+
+[打开发布流程示例](https://gal111111.github.io/mermaid-route-diff/#impact-zh) · [查看实际生成的报告](docs/impact.zh.md)
+
+```diff
+- test --> stage
++ test --> archive
+```
+
+从「构建」和「测试」出发，都到不了「预发布」和「生产环境」了，却都能到达「归档」。**全图可达性**检查 6 个共有节点之间的 30 对起终点，发现 4 对断开、2 对新接通。选中任意一对，即可在有路可走的版本中查看最短路线。点 **JSON** 下载全部变化。
+
+如果要查有没有捷径绕过审核，请同时检查「必经步骤」。新增捷径可能保留原有可达性。全图模式只比较两版共有的节点 ID，已删除的端点不计入统计。
+
 ## 比较自己的文档
 
 1. 在两侧粘贴流程图，或分别打开本地文件。Markdown 文档有多张图时，按章节标题和行号分别选择要对比的顶层 Mermaid 代码块。同一个节点在两版中应使用相同 ID。
@@ -48,7 +61,7 @@
 
 ```yaml
 - name: 检查发货前是否仍需审核
-  uses: gal111111/mermaid-route-diff@v0.3.0
+  uses: gal111111/mermaid-route-diff@v0.4.0
   with:
     before: examples/before.mmd
     after: examples/after.mmd
@@ -76,11 +89,19 @@ node src/cli.js examples/before.mmd examples/after.mmd --from order --via review
 
 预期看到「新增绕行路径」。将 `examples/after.mmd` 换成 `examples/fixed.mmd`，即可验证修复。加上 `--fail-on-regression` 后，所选步骤发生回归时返回 1。输入、参数或解析错误返回 2。[命令行说明](docs/cli.md) · [参与开发](CONTRIBUTING.md)
 
+检查全图时，省去三个节点参数，使用 [`--impact`](docs/cli.md#compare-all-shared-endpoints)。
+
+```sh
+node src/cli.js examples/impact-before.mmd examples/impact-after.mmd --impact --lang zh
+```
+
+在 GitHub Actions 中，用 `impact: 'true'` 替换三个节点参数。设置 `fail-on-regression: 'true'` 后，只要有一对共有节点失去连通，检查就会失败。Markdown 报告保留完整计数，每类最多展示 20 项。
+
 ## 如何判断，哪些情况要人工确认？
 
 - 按节点 ID 匹配，比较标签、形状、有向边和重复边。改 ID 会显示为删除旧节点再新增一个节点。忽略布局、样式、线宽和声明顺序。
 - 分别在两个版本里暂时移除所选步骤，用广度优先搜索寻找最短绕行路径。如果找不到，再检查原图能否到达终点。两个版本的起终点都连通时，还会检查所有原必经步骤，包括新图中已删除的节点。
-- 每侧选择一个平面的 `flowchart` 或 `graph`，每张图最多 100 个节点、200 条有向箭头。每份输入含 Markdown 全文最多 24,000 个 UTF-16 单元。可用 `-->`、`-.->`、`==>`、`<-->` 等箭头，双向箭头计两条。请先移除子图、配置指令、点击动作、图片、HTML 和无向边。
+- 每侧选择一个 `flowchart` 或 `graph`，每张图最多 100 个节点、200 条有向箭头。每份输入含 Markdown 全文最多 24,000 个 UTF-16 单元。可用 `-->`、`-.->`、`==>`、`<-->` 等箭头，双向箭头计两条。支持嵌套子图，按扁平结构比较。请为分组单独取 ID，箭头连接具体节点。请先移除配置指令、点击动作、图片、HTML 和无向边。
 
 **流程图可达不代表业务上允许。** 箭头上的条件只作为文字显示，实际行为要对照系统代码和业务规则。预览会简化部分形状并缩短长标签。
 

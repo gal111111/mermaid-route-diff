@@ -1,0 +1,9 @@
+flowchart LR
+  subgraph pipeline [Pipeline]
+    subgraph checks [Checks]
+      build[Build] --> test[Tests]
+    end
+    stage[Staging] --> live([Production])
+  end
+  logs[Logs] --> archive([Archive])
+  test --> stage

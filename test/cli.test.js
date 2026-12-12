@@ -18,14 +18,18 @@ function invoke(...args) {
   return result;
 }
 
-function review(t, before, after, ...options) {
+function reviewFiles(t, before, after, ...options) {
   const dir = mkdtempSync(join(tmpdir(), 'mermaid-route-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const left = join(dir, 'input before.mmd');
   const right = join(dir, 'input after.mmd');
   writeFileSync(left, before);
   writeFileSync(right, after);
-  return invoke(left, right, ...route, ...options);
+  return invoke(left, right, ...options);
+}
+
+function review(t, before, after, ...options) {
+  return reviewFiles(t, before, after, ...route, ...options);
 }
 
 test('CLI prints Markdown with a concrete witness, and defaults to report-only', t => {
@@ -73,6 +77,63 @@ test('one new arrow can bypass multiple steps in Markdown, while the gate tracks
 
 const block = source => ['```mermaid', source, '```'].join('\n');
 const pair = [block(required), block(bypass)].join('\n');
+
+test('impact detects indirect losses even when an intermediate node disappears', t => {
+  const before = 'graph LR; A --> X --> B --> C';
+  const after = 'graph LR; A; B --> C';
+  for (const [extra, expected] of [[[], 0], [[flag], 1]]) {
+    const result = reviewFiles(t, before, after, '--impact', ...extra);
+    assert.equal(result.status, expected, result.stderr);
+    assert.match(result.stdout, /No longer reachable \(2\)/);
+    assert.match(result.stdout, /Newly reachable \(0\)/);
+    assert.match(result.stdout, /A.*B/);
+    assert.match(result.stdout, /A.*C/);
+  }
+  const gained = reviewFiles(t, after, before, '--impact', flag, '--lang=zh');
+  assert.equal(gained.status, 0, gained.stderr);
+  assert.match(gained.stdout, /新增可达 \(2\)/);
+  assert.match(gained.stdout, /不再可达 \(0\)/);
+});
+
+test('impact ignores a new bypass when all pairs remain reachable', t => {
+  const result = reviewFiles(t, required, bypass, '--impact', flag);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /No longer reachable \(0\)/);
+  assert.match(result.stdout, /Newly reachable \(0\)/);
+});
+
+test('impact respects Markdown selections and excludes unrelated content', t => {
+  const other = block('sequenceDiagram\nA->>B: Private text');
+  const left = ['# Private notes', other, block('graph LR; A --> B')].join('\n');
+  const right = [block('graph LR; B --> A'), other].join('\n');
+  const result = reviewFiles(t, left, right, '--impact', '--before-block=2', '--after-block=1', flag);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /No longer reachable \(1\)/);
+  assert.match(result.stdout, /Newly reachable \(1\)/);
+  assert.match(result.stdout, /Before · Mermaid block 2 → After · Mermaid block 1/);
+  assert.match(result.stdout, /A → B/);
+  assert.match(result.stdout, /B → A/);
+  assert.doesNotMatch(result.stdout, /Private|sequenceDiagram/);
+  const ambiguous = reviewFiles(t, left, right, '--impact');
+  assert.equal(ambiguous.status, 2);
+  assert.match(ambiguous.stderr, /Before: .*--before-block/);
+  assert.equal(ambiguous.stdout, '');
+});
+
+test('CLI requires either --impact alone or all three node IDs', () => {
+  const help = invoke('--help');
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /--impact/);
+  for (const options of [
+    [], ['--from=A', '--to=C'], ['--impact', ...route], ['--impact', '--via=B'],
+    ['--impact', '--to='], ['--impact', '--from= '], ['--impact=false'],
+  ]) {
+    const result = invoke('a', 'b', ...options);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /Usage: .*--impact/);
+  }
+});
 
 test('each revision can select a different Mermaid block', t => {
   const unrelated = block('sequenceDiagram\nA->>B: Private text');

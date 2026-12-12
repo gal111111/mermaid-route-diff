@@ -2,7 +2,7 @@
 
 **Can an express order reach shipping without review?** RouteDiff compares two Mermaid flowcharts, lists the steps a new route can skip, and draws a shortest path around each one.
 
-[**Try it in your browser**](https://gal111111.github.io/mermaid-route-diff/#order-en) · [Download one offline HTML file](https://github.com/gal111111/mermaid-route-diff/releases/latest/download/RouteDiff.html) · [Check a pull request](docs/pull-requests.md) · [简体中文](README.zh.md)
+[**Find broken routes**](https://gal111111.github.io/mermaid-route-diff/#impact-en) · [Try the order example](https://gal111111.github.io/mermaid-route-diff/#order-en) · [Download one offline HTML file](https://github.com/gal111111/mermaid-route-diff/releases/latest/download/RouteDiff.html) · [Check a pull request](docs/pull-requests.md) · [简体中文](README.zh.md)
 
 [![RouteDiff compares the express lane, redirects it through Review, then finds a shortcut around both Review and Pack. Click to try the example.](docs/demo.gif)](https://gal111111.github.io/mermaid-route-diff/#order-en)
 
@@ -30,6 +30,19 @@ In the original diagram, every order that reaches **Ship** goes through **Review
 | [Refund loop](https://gal111111.github.io/mermaid-route-diff/#refund-en) | The destination still exists but can no longer be reached. |
 | [Reordered lines](https://gal111111.github.io/mermaid-route-diff/#reorder-en) | A different layout and source order produce zero graph changes. |
 
+## One redirected arrow, six affected pairs
+
+[Try the release pipeline](https://gal111111.github.io/mermaid-route-diff/#impact-en) · [Read the generated review](docs/impact.md)
+
+```diff
+- test --> stage
++ test --> archive
+```
+
+Build and Tests each lose access to Staging and Production. Both can now reach Archive. **Route impact** checks all 30 ordered pairs across the six shared IDs and finds four losses and two gains. Pick any changed pair to highlight a shortest path in the revision where it exists. Download **JSON** for every changed pair.
+
+Use **Required step** as well if a shortcut would matter. A path to Ship can still exist when a new route skips Review. Deleted endpoints are outside the shared set.
+
 ## Compare your own diagrams
 
 1. Paste a flowchart on each side, or open two local files. For Markdown with several top-level Mermaid blocks, pick a diagram on each side by section heading and line number. Keep node IDs stable across versions.
@@ -46,7 +59,7 @@ Already have two files in a checked-out workspace? Add this step to an Ubuntu ru
 
 ```yaml
 - name: Check the order diagram
-  uses: gal111111/mermaid-route-diff@v0.3.0
+  uses: gal111111/mermaid-route-diff@v0.4.0
   with:
     before: examples/before.mmd
     after: examples/after.mmd
@@ -75,11 +88,19 @@ node src/cli.js examples/before.mmd examples/after.mmd --from order --via review
 
 The report shows **New bypass** and the route through Express. Replace `examples/after.mmd` with `examples/fixed.mmd` to verify the fix. [CLI flags and exit codes](docs/cli.md) · [Run the tests or contribute](CONTRIBUTING.md)
 
+To inspect the entire graph, omit the three node IDs and use [impact mode](docs/cli.md#compare-all-shared-endpoints).
+
+```sh
+node src/cli.js examples/impact-before.mmd examples/impact-after.mmd --impact
+```
+
+In GitHub Actions, use `impact: 'true'` instead of the three node IDs. With `fail-on-regression: 'true'`, a lost pair fails the check. Each Markdown section shows up to 20 changed pairs with full counts.
+
 ## What is compared?
 
 - **Structure.** The [Mermaid](https://github.com/mermaid-js/mermaid) 12.4.1 parser supplies node IDs, labels, shapes and directed arrows. A new ID counts as a removal and an addition. Identical parallel labels cancel in pairs. Remaining labels pair in sorted order. Layout, styling, line weight and declaration order are ignored.
 - **Paths.** For each revision, a breadth-first search excludes the selected step and looks for a shortest bypass. If none exists, a second search checks reachability with the step present. The list of newly skippable steps covers intermediate nodes, including removed ones, when both revisions connect the selected endpoints.
-- **Limits.** Choose one flat `flowchart` or `graph` per side. Each selected diagram can have up to 100 nodes and 200 directed arrows. Each input can contain up to 24,000 UTF-16 units including Markdown. Supported arrows include `-->`, `-.->`, `==>` and `<-->`. Two-way links count twice. Omit subgraphs, directives, click actions, images, HTML and undirected edges.
+- **Limits.** Choose one `flowchart` or `graph` per side. Each selected diagram can have up to 100 nodes and 200 directed arrows. Each input can contain up to 24,000 UTF-16 units including Markdown. Supported arrows include `-->`, `-.->`, `==>` and `<-->`. Two-way links count twice. Nested subgraphs are flattened. Use distinct group IDs and connect arrows to individual nodes. Omit directives, click actions, images, HTML and undirected edges.
 
 **A path is evidence about a diagram.** Arrow labels are text. Check the code or business rules to decide whether a route can actually run. The preview simplifies some shapes and shortens long labels.
 

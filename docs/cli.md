@@ -15,7 +15,7 @@ The example adds an express route that skips review. Compare the two witness
 paths in the report. Use node IDs such as `review` from `review[Review]`, with
 the original capitalization. Label edits do not rename IDs.
 
-To save a Chinese review and signal a regression to a calling program, run:
+This command saves a Chinese review and signals a regression to the caller.
 
 ```sh
 node src/cli.js examples/before.mmd examples/after.mmd \
@@ -27,8 +27,8 @@ Diagnostics go to stderr. Run `node src/cli.js --help` for usage.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | Report generated. Without the flag this includes all valid comparisons. With the flag, the selected step did not regress. |
-| 1 | With `--fail-on-regression`, every route in the original diagram needed the step and the proposed diagram no longer meets that condition. A new bypass, a missing endpoint or a disconnected destination can cause this. |
+| 0 | Report generated. Without the flag this includes all valid comparisons. With the flag, the chosen check found no regression. |
+| 1 | With `--fail-on-regression`, a previously required step can be skipped or its route disappeared. In `--impact` mode, at least one previously reachable pair lost its path. |
 | 2 | Invalid arguments, unreadable input, unsupported diagram, invalid UTF-8 or a parse failure. |
 
 A route that already skips review does not count as a new regression. Make
@@ -39,7 +39,50 @@ Arrow labels and branch conditions have no effect on reachability.
 The report lists all newly skippable intermediate node IDs for the endpoint
 pair, even if the selected step is still required. Only the selected step
 controls the exit code. Both endpoints must be connected in each version for
-the list to appear.
+the list to appear. Deleting an endpoint can fail this check.
+
+## Compare all shared endpoints
+
+Use `--impact` when you want to find broken routes without entering node IDs.
+It checks every ordered pair of distinct IDs that exist in both diagrams.
+Paths may pass through added or deleted intermediate nodes. Losing a path
+from A to B counts separately from losing a path from B to A.
+
+```sh
+node src/cli.js examples/impact-before.mmd examples/impact-after.mmd --impact
+```
+
+The example redirects one arrow from Staging to Archive. Both Build and
+Tests lose their paths to Staging and Production, so four pairs lose
+reachability. Each gains a path to Archive, giving two newly reachable pairs.
+
+The report counts all changed pairs and lists up to 20 shortest paths per
+category. Long paths can reduce the displayed list. The exit code always
+uses the full count. If fewer than two IDs are shared, the report indicates
+that there are no comparable pairs and the check exits 0.
+Add `--lang zh` for Chinese. Add `--fail-on-regression` to exit 1 if
+any pair loses reachability, even when other pairs gain a path. A shortcut
+that skips Review can leave all endpoints connected. Keep the three-ID
+check for that case or when you need to catch a deleted endpoint. Run the
+two checks separately.
+
+To try the [original](../examples/impact-before.mmd) and
+[proposed](../examples/impact-after.mmd) diagrams with GitHub Actions,
+use this step after checkout on an Ubuntu runner.
+
+```yaml
+- name: Find newly reachable and disconnected pairs
+  uses: gal111111/mermaid-route-diff@v0.4.0
+  with:
+    before: examples/impact-before.mmd
+    after: examples/impact-after.mmd
+    impact: 'true'
+```
+
+The Action writes the review to the job summary and sets the `regression`
+output to `true` on any lost pair. To fail the job too, set
+`fail-on-regression: 'true'`. Omit `from`, `via` and `to` in impact mode.
+Both modes accept the same block numbers for multi-diagram Markdown.
 
 ## Pick a diagram in a Markdown file
 
@@ -74,10 +117,12 @@ outside the file's range exits with status 2. Omit the option for a single
 block or a plain Mermaid `flowchart` or `graph`. If a document is reorganized,
 check both positions again.
 
-Each file allows up to 24,000 UTF-16 code units including prose, 100
-nodes and 200 directed arrows. A two-way link counts twice. Remove subgraphs,
-click actions, image nodes, HTML labels, configuration directives and
-undirected links before running the comparison.
+Each file allows up to 24,000 UTF-16 code units including prose. The
+selected graph can have up to 100 nodes and 200 directed arrows. A two-way
+link counts twice. Nested subgraphs can group nodes visually. Connect arrows
+to individual nodes and keep group IDs distinct from node IDs. Group names,
+membership and layout do not affect routes. Remove click actions, image nodes,
+HTML labels, configuration directives and undirected links before comparing.
 
 ## Local CI step
 

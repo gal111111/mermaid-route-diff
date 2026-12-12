@@ -36,6 +36,10 @@ After the fix, temporarily remove Review in your head. Neither branch can reach 
 | What if the destination is still on the page but unreachable? | [Trace a refund loop](https://gal111111.github.io/mermaid-route-diff/#refund-en) |
 | Can a large text diff leave every route intact? | [Reorder the source lines](https://gal111111.github.io/mermaid-route-diff/#reorder-en) |
 
+## Check the whole diagram
+
+[Try the release pipeline](https://gal111111.github.io/mermaid-route-diff/#impact-en). Redirecting one arrow from Staging to Archive disconnects four pairs and connects two others. Select **Route impact** to trace any of the six changes. The comparison uses only endpoints present in both versions. JSON includes all changed pairs, and the Markdown report includes a sample of paths.
+
 ## Use this in a pull request
 
 Open the old and new versions of the same Markdown document. If the file has several Mermaid diagrams, [choose a block in each revision](https://gal111111.github.io/mermaid-route-diff/#markdown-en) using the heading and line number. A plain flowchart works too. Keep IDs stable, select the endpoints and a required step, then copy the [Markdown report](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/example-review.md).

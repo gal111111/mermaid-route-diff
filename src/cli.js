@@ -2,16 +2,21 @@
 import { readFile, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { checkRoute, compare } from './compare.js';
-import { report } from './report.js';
+import { routeImpact } from './impact.js';
+import { impactReport, report } from './report.js';
 
-const usage = `Usage: node src/cli.js BEFORE AFTER --from ID --via ID --to ID
+const usage = `Usage: node src/cli.js BEFORE AFTER (--from ID --via ID --to ID | --impact)
        [--before-block N] [--after-block N] [--fail-on-regression] [--lang en|zh]
 
-Write a Markdown review to stdout. Supply three distinct, case-sensitive node IDs.
+Write a Markdown review to stdout. Choose one mode.
+  --from ID --via ID --to ID   Check a required step using three distinct IDs.
+  --impact                     Find reachability changes between shared nodes.
+Node IDs are case-sensitive. Omit all three IDs when using --impact.
 For each Markdown file with multiple Mermaid blocks, select one by number
 in document order, starting at 1. Plain Mermaid files need no block number.
-With --fail-on-regression, exit 1 if a previously required step is no longer
-required, including when a route disappears. Input or syntax errors exit 2.`;
+With --fail-on-regression, exit 1 if a previously required step stops being
+required or its route disappears. In impact mode, exit 1 only when at least
+one shared pair loses reachability. Input or syntax errors exit 2.`;
 
 function blockNumber(values, key) {
   const entries = values[key];
@@ -33,6 +38,7 @@ function options(args) {
         from: { type: 'string' },
         via: { type: 'string' },
         to: { type: 'string' },
+        impact: { type: 'boolean', default: false },
         'before-block': { type: 'string', multiple: true },
         'after-block': { type: 'string', multiple: true },
         lang: { type: 'string', default: 'en' },
@@ -46,14 +52,17 @@ function options(args) {
   const { values, positionals } = parsed;
   if (values.help) return null;
   const selection = [values.from, values.via, values.to].map(id => id?.trim());
-  if (positionals.length !== 2 || selection.some(id => !id) || new Set(selection).size !== 3 ||
-      !['en', 'zh'].includes(values.lang)) {
+  const invalidSelection = values.impact
+    ? selection.some(id => id !== undefined)
+    : selection.some(id => !id) || new Set(selection).size !== 3;
+  if (invalidSelection || positionals.length !== 2 || !['en', 'zh'].includes(values.lang)) {
     throw new Error(usage);
   }
   return {
     files: positionals,
     blocks: [blockNumber(values, 'before-block'), blockNumber(values, 'after-block')],
     selection,
+    impactMode: values.impact,
     lang: values.lang,
     failOnRegression: values['fail-on-regression'],
   };
@@ -103,6 +112,11 @@ async function run(args) {
       }
     }
     const [before, after] = graphs;
+    if (opts.impactMode) {
+      const impact = routeImpact(before, after);
+      console.log(impactReport({ before, after, blocks, lang, impact }));
+      return failOnRegression && impact.lost.length > 0 ? 1 : 0;
+    }
     const checks = graphs.map(graph => checkRoute(graph, ...selection));
     console.log(report({ before, after, diff: compare(before, after), selection, checks, blocks, lang }));
     const regression = checks[0].status === 'required' && checks[1].status !== 'required';

@@ -36,6 +36,10 @@ fast --> pack
 | 退款节点还在，为什么钱退不回去？ | [检查退款补件流程](https://gal111111.github.io/mermaid-route-diff/#refund-zh) |
 | 代码改了很多行，流程可能完全没变吗？ | [只调整行序和排版](https://gal111111.github.io/mermaid-route-diff/#reorder-zh) |
 
+## 不指定节点，先查整张图
+
+[打开发布流程](https://gal111111.github.io/mermaid-route-diff/#impact-zh)。把测试后的箭头从预发布改到归档，4 对起终点断开，另有 2 对新接通。打开「全图可达性」，逐一查看原来的路线和新增的路线。系统只比较两个版本共有的起终点，可下载完整 JSON 或复制附有示例路线的 Markdown 报告。
+
 ## 把检查用在自己的项目里
 
 分别打开同一份 Markdown 文档修改前后的版本。文档有多张图时，按章节和行号[分别选出两个版本要比较的图](https://gal111111.github.io/mermaid-route-diff/#markdown-zh)，也可以直接粘贴流程图。保持节点 ID 一致，选好起点、必经步骤和终点，就能复制一份[中文审查报告](https://github.com/gal111111/mermaid-route-diff/blob/main/docs/example-review.zh.md)。

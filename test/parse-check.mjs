@@ -44,6 +44,10 @@ export async function checkParser() {
   const hundred = Array.from({ length: 100 }, (_, i) => 'N' + i).join('; ');
   check((await parseFlow('graph TD; ' + hundred)).nodes.length === 100, '100 nodes');
   check((await parseFlow('flowchart TD; ' + 'A <--> B;'.repeat(100))).edges.length === 200, '200 arrows');
+  const grouped = ['flowchart LR', 'subgraph Work [Orders]', 'direction TB', 'A["收件"]',
+    'subgraph Checks', 'B{Review}', 'end', 'end', 'A -->|ready| B', 'B --> C([Done])'].join('\n');
+  check(JSON.stringify(await parseFlow(grouped)) === JSON.stringify(first), 'nested grouping keeps cross-group links');
+  check((await parseFlow('graph TD\nsubgraph Team\nA\nB\nend')).edges.length === 0, 'grouping adds no links');
 
   await rejects(' ', /Paste/);
   await rejects('sequenceDiagram\nA->>B: test', /flowchart/);
@@ -53,7 +57,10 @@ export async function checkParser() {
   await rejects('flowchart LR; A --x B', /directed/);
   await rejects('flowchart LR; A --o B', /directed/);
   await rejects('flowchart LR; A --> B; click B callback', /click/);
-  await rejects('flowchart LR\nsubgraph Work\n A --> B\nend', /Subgraphs/);
+  await rejects(grouped + '\nWork --> C', /subgraph ID/);
+  await rejects(grouped + '\nA --> Checks', /subgraph ID/);
+  await rejects(grouped + '\nChecks[Label]', /distinct IDs/);
+  await rejects('flowchart LR\nsubgraph Work\nA --> B', /syntax/);
   await rejects('%%{init: {}}%%\ngraph TD; A --> B', /directives/);
   await rejects('---\ntitle: test\n---\ngraph LR; A --> B', /front matter/);
   await rejects('graph LR; A["<b>Bold</b>"]', /plain text/);

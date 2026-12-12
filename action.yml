@@ -1,5 +1,5 @@
 name: Mermaid RouteDiff
-description: Check whether a required step is still on every path between two Mermaid nodes.
+description: Check a required Mermaid step or compare reachability between all shared nodes.
 author: gal111111
 branding:
   icon: git-branch
@@ -17,24 +17,27 @@ inputs:
   after-block:
     description: Mermaid block number in the proposed Markdown file, starting at 1
     required: false
+  impact:
+    description: Compare reachability between shared nodes. Omit from, via and to in this mode.
+    default: 'false'
   from:
-    description: Starting node ID
-    required: true
+    description: Starting node ID, required unless impact is true
+    required: false
   via:
-    description: Required node ID
-    required: true
+    description: Required step ID, required unless impact is true
+    required: false
   to:
-    description: Destination node ID
-    required: true
+    description: Destination node ID, required unless impact is true
+    required: false
   fail-on-regression:
-    description: Fail if a previously required route loses the step or becomes unavailable
+    description: Fail on a lost step or route. In impact mode, fail on any newly unreachable pair.
     default: 'false'
   lang:
     description: Report language, en or zh
     default: en
 outputs:
   regression:
-    description: 'true if a previously required step was lost, otherwise false'
+    description: 'true if the selected requirement was lost or, in impact mode, any shared pair lost reachability'
     value: ${{ steps.review.outputs.regression }}
 runs:
   using: composite
@@ -65,6 +68,7 @@ runs:
         AFTER: ${{ inputs.after }}
         BEFORE_BLOCK: ${{ inputs.before-block }}
         AFTER_BLOCK: ${{ inputs.after-block }}
+        IMPACT: ${{ inputs.impact }}
         START: ${{ inputs.from }}
         REQUIRED: ${{ inputs.via }}
         DESTINATION: ${{ inputs.to }}
@@ -78,12 +82,22 @@ runs:
           case "$resolved" in "$GITHUB_WORKSPACE"/*) ;; *) echo 'Input is outside the workspace.' >&2; exit 2 ;; esac
         done
         options=(--fail-on-regression)
+        case "$IMPACT" in
+          true)
+            if [[ -n "$START$REQUIRED$DESTINATION" ]]; then
+              echo 'Omit from, via and to when impact is true.' >&2
+              exit 2
+            fi
+            options+=(--impact)
+            ;;
+          false) options+=("--from=$START" "--via=$REQUIRED" "--to=$DESTINATION") ;;
+          *) echo 'Use true or false for impact.' >&2; exit 2 ;;
+        esac
         if [[ -n "$BEFORE_BLOCK" ]]; then options+=("--before-block=$BEFORE_BLOCK"); fi
         if [[ -n "$AFTER_BLOCK" ]]; then options+=("--after-block=$AFTER_BLOCK"); fi
         result=0
         node "$TOOL/src/cli.js" "$GITHUB_WORKSPACE/$BEFORE" "$GITHUB_WORKSPACE/$AFTER" \
-          --from="$START" --via="$REQUIRED" --to="$DESTINATION" --lang="$LANG_CODE" \
-          "${options[@]}" > "$TOOL/review.md" || result=$?
+          --lang="$LANG_CODE" "${options[@]}" > "$TOOL/review.md" || result=$?
         if [ "$result" -gt 1 ] || [ ! -s "$TOOL/review.md" ]; then exit 2; fi
         cat "$TOOL/review.md" >> "$GITHUB_STEP_SUMMARY"
         if [ "$result" -eq 1 ]; then

@@ -30,7 +30,7 @@ function curved(points) {
   return d + ' L ' + points.at(-1).x + ' ' + points.at(-1).y;
 }
 
-export function diagram({before, after, diff, checks, selection, lang}, mode, vertical) {
+export function diagram({before, after, diff, checks, selection, lang, trace}, mode, vertical) {
   const zh = lang === 'zh';
   const left = mode === 'before';
   const base = left ? before : after;
@@ -55,9 +55,11 @@ export function diagram({before, after, diff, checks, selection, lang}, mode, ve
   const title = {diff: zh ? '合并对比' : 'Combined changes', before: zh ? '修改前' : 'Before',
                  after: zh ? '修改后' : 'After'}[mode];
   const routePairs = new Set();
-  if (check.status === 'bypass') {
-    for (let i = 1; i < check.path.length; i++) {
-      const e = base.edges.find(e => e.from === check.path[i - 1] && e.to === check.path[i]);
+  const path = trace ? (all || mode === trace.version ? trace.path : [])
+    : check.status === 'bypass' ? check.path : [];
+  if (path.length) {
+    for (let i = 1; i < path.length; i++) {
+      const e = edges.find(e => e.from === path[i - 1] && e.to === path[i]);
       if (e) routePairs.add(e);
     }
   }
@@ -97,7 +99,10 @@ export function diagram({before, after, diff, checks, selection, lang}, mode, ve
     'font-family': 'system-ui, sans-serif', role: 'img', 'aria-label': title,
   });
   svg.append(element('title', {}, title));
-  svg.append(element('desc', {}, edges.map(e => names.get(e.from) + ' → ' + names.get(e.to) +
+  const description = trace && path.length
+    ? (trace.version === 'before' ? (zh ? '修改前' : 'Before') : (zh ? '修改后' : 'After')) + ' · ' + path.map(id => names.get(id)).join(' → ') + '. '
+    : '';
+  svg.append(element('desc', {}, description + edges.map(e => names.get(e.from) + ' → ' + names.get(e.to) +
     (e.label ? ' (' + e.label + ')' : '')).join('; ')));
   const defs = element('defs', {});
   svg.append(defs);
@@ -131,7 +136,7 @@ export function diagram({before, after, diff, checks, selection, lang}, mode, ve
   for (const key of graph.nodes()) {
     const {node, text, x, y, width:w, height:h} = graph.node(key);
     const kind = status.get(node) ?? 'stable';
-    const required = node.id === selection[1];
+    const required = trace ? node.id === path[0] || node.id === path.at(-1) : node.id === selection[1];
     const [accent, fill, ink, stroke] = colors[kind];
     const group = element('g', {transform:'translate(' + x + ' ' + y + ')'});
     group.append(element('title', {}, node.id + ' · ' + node.label + ' · ' + node.shape));
